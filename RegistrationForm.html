@@ -154,6 +154,13 @@
   .countdown-banner .cb-label { font-size: 12px; font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: .04em; }
   .countdown-banner.urgent .cb-label { color: var(--coral); }
   .countdown-banner .cb-timer { font-size: 15px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .test-box { margin-top: 16px; border: 1.5px solid #86efac; background: #f0fdf4; border-radius: 14px; padding: 16px; text-align: left; }
+  .test-box p { margin: 0 0 10px; line-height: 1.5; color: #14532d; }
+  .test-when { font-weight: 600; font-size: 14px; color: #166534; }
+  .test-btn { display: block; width: 100%; box-sizing: border-box; text-align: center; text-decoration: none; padding: 13px 16px; border-radius: 12px; font-weight: 700; font-size: 15px; border: 0; cursor: pointer; background: #2584aa; color: #fff; }
+  .test-btn.disabled { background: #cbd5e1; color: #64748b; cursor: not-allowed; pointer-events: none; }
+  .test-note { margin-top: 8px; font-size: 12px; color: #475569; text-align: center; }
+  .lookup-box { margin-top: 18px; padding-top: 14px; border-top: 1px dashed #cbd5e1; text-align: left; }
 </style>
 <style id="polish-theme">
   /* POLISH — consistent text rendering, touch feel and keyboard focus. Delete this block to revert. */
@@ -197,6 +204,12 @@
         <div class="icon">⏱</div>
         <h2>Registration Closed</h2>
         <p id="closedText">This drive is no longer accepting registrations.</p>
+      </div>
+      <div id="closedLookup" class="lookup-box hidden">
+        <label for="closedEnrollment">Already registered? Enter your enrollment number to see your online test details.</label>
+        <input id="closedEnrollment" type="text" autocomplete="off" autocapitalize="characters" placeholder="e.g. 21CS1234">
+        <div class="err" id="closedLookupErr" style="display:none;"></div>
+        <button type="button" id="closedLookupBtn">View my test details</button>
       </div>
     </div>
 
@@ -260,8 +273,14 @@
     <div id="successState" class="hidden">
       <div class="result ok">
         <div class="icon">✓</div>
-        <h2>Registered!</h2>
+        <h2 id="successTitle">Registered!</h2>
         <p id="successMessage"></p>
+        <div id="testBox" class="test-box hidden">
+          <p id="testMessage"></p>
+          <p class="test-when" id="testStatus"></p>
+          <a id="startTestBtn" class="test-btn disabled" href="#" target="_blank" rel="noopener noreferrer">Start Online Test</a>
+          <div class="test-note" id="testNote"></div>
+        </div>
         <p id="successWarn" class="warn-note hidden"></p>
         <div class="qr-note" id="qrNote" style="display:none;">
           <div class="qr-wrap">
@@ -307,6 +326,7 @@
   function showClosed(msg) {
     stopCountdown();
     if (msg) document.getElementById('closedText').textContent = msg;
+    document.getElementById('closedLookup').classList.toggle('hidden', !(formConfig && formConfig.hasTest));
     show('closedState');
   }
 
@@ -359,13 +379,102 @@
     countdownTimerId = setInterval(tick, 1000);
   }
 
+  // ---------- Online test panel (registered students only) ----------
+  let testTimerId = null;
+  let testSkewMs = 0;       // server clock minus this device's clock, so a wrong phone clock can't unlock the test early
+  let testEnrollment = '';
+
+  function stopTestTimer_() { if (testTimerId) { clearInterval(testTimerId); testTimerId = null; } }
+
+  function renderTestBox_(res) {
+    stopTestTimer_();
+    testSkewMs = (res.serverNow || Date.now()) - Date.now();
+    document.getElementById('successTitle').textContent = 'Registered!';
+    document.getElementById('successMessage').classList.add('hidden');
+    document.getElementById('testMessage').textContent = res.message || '';
+    const startMs = res.startsAt ? new Date(res.startsAt).getTime() : 0;
+    const btn = document.getElementById('startTestBtn');
+    const status = document.getElementById('testStatus');
+    const note = document.getElementById('testNote');
+    document.getElementById('testBox').classList.remove('hidden');
+
+    function openState_(link) {
+      btn.classList.remove('disabled');
+      btn.href = link;
+      btn.textContent = 'Start Online Test';
+      status.textContent = 'The test is now open.';
+      note.textContent = 'The test opens in a new tab.';
+    }
+    function lockedState_() {
+      btn.classList.add('disabled');
+      btn.removeAttribute('href');
+      btn.href = '#';
+      btn.textContent = 'Start Online Test';
+    }
+
+    if (res.started && res.link) { openState_(res.link); return; }
+    lockedState_();
+    function tick() {
+      const remaining = startMs - (Date.now() + testSkewMs);
+      if (remaining > 0) {
+        status.textContent = 'Test starts in ' + formatCountdown(remaining);
+        note.textContent = 'The button turns on automatically at the start time. Keep this page open, or come back to this link then.';
+        return;
+      }
+      stopTestTimer_();
+      status.textContent = 'Opening the test...';
+      // The link is only handed over by the server once its own clock has passed the start time.
+      google.script.run
+        .withSuccessHandler(r => {
+          if (r && r.success && r.started && r.link) openState_(r.link);
+          else { status.textContent = 'Almost time...'; testTimerId = setTimeout(tick, 3000); }
+        })
+        .withFailureHandler(() => { testTimerId = setTimeout(tick, 5000); })
+        .getTestAccess(companyName, testEnrollment);
+    }
+    if (startMs) { tick(); if (!btn.classList.contains('disabled')) return; testTimerId = setInterval(tick, 1000); }
+  }
+
+  // Asks the server for this student's test details. Calls onNone() when there is no test for this
+  // drive or the student isn't registered, onError(message) for anything else.
+  function loadTestAccess_(enrollment, onShown, onNone, onError) {
+    testEnrollment = enrollment;
+    google.script.run
+      .withSuccessHandler(r => {
+        if (r && r.success && r.configured) {
+          renderTestBox_(r);
+          stopCountdown();
+          show('successState');
+          document.getElementById('qrNote').style.display = 'none';
+          if (onShown) onShown(r);
+        } else if (r && r.success && !r.configured) { if (onNone) onNone(); }
+        else if (onError) onError((r && r.message) || 'Could not load your test details.');
+      })
+      .withFailureHandler(err => { if (onError) onError('Error: ' + err.message); })
+      .getTestAccess(companyName, enrollment);
+  }
+
+  // Closed-registration screen: registered students can still look up their test details.
+  document.getElementById('closedLookupBtn').addEventListener('click', function () {
+    const input = document.getElementById('closedEnrollment');
+    const err = document.getElementById('closedLookupErr');
+    const en = input.value.replace(/\s/g, '').trim();
+    err.style.display = 'none';
+    if (!en) { err.textContent = 'Enter your enrollment number.'; err.style.display = 'block'; return; }
+    const btn = this; btn.disabled = true; btn.textContent = 'Checking...';
+    const reset = () => { btn.disabled = false; btn.textContent = 'View my test details'; };
+    loadTestAccess_(en, reset,
+      () => { reset(); err.textContent = 'There is no online test set up for this drive.'; err.style.display = 'block'; },
+      msg => { reset(); err.textContent = msg; err.style.display = 'block'; });
+  });
+
   if (!companyName) {
     showError('No company specified. Ask the admin for the correct registration link.');
   } else {
     google.script.run
       .withSuccessHandler(res => {
         if (!res.success) { showError(res.message || 'Could not load this form.'); return; }
-        if (res.isClosed) { showClosed(); return; }
+        if (res.isClosed) { formConfig = res; showClosed(); return; }
         formConfig = res;
         populateCompanyHeader(res);
         show('enrollmentGate');
@@ -886,6 +995,14 @@
         gateSubmitBtn.textContent = 'Continue';
         if (!res.success) {
           if (res.closed) { showClosed(res.message); return; }
+          if (res.alreadyRegistered && formConfig && formConfig.hasTest) {
+            gateSubmitBtn.disabled = true; gateSubmitBtn.textContent = 'Opening...';
+            const back = () => { gateSubmitBtn.disabled = false; gateSubmitBtn.textContent = 'Continue'; };
+            loadTestAccess_(enrollment, back,
+              () => { back(); showNotEligible(res.message); },
+              msg => { back(); showNotEligible(msg); });
+            return;
+          }
           showNotEligible(res.message);
           return;
         }
@@ -1080,6 +1197,11 @@
         }
         stopCountdown();
         show('successState');
+        // If this drive has an online test, swap in the congratulations message + test button.
+        if (formConfig && formConfig.hasTest) {
+          const qrWasShown = document.getElementById('qrNote').style.display === 'block';
+          loadTestAccess_(enrollment, () => { if (qrWasShown) document.getElementById('qrNote').style.display = 'block'; }, null, null);
+        }
       })
       .withFailureHandler(err => {
         submitBtn.disabled = false;

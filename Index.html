@@ -3923,6 +3923,22 @@
 
                 <template x-if="!regFormLoading">
                   <div>
+                    <div class="mb-5 border border-indigo-200 bg-indigo-50 rounded-lg p-4">
+                      <p class="text-sm font-medium text-indigo-900 mb-1">Copy from another company</p>
+                      <p class="text-xs text-indigo-700 mb-2">Already built a similar form? Copy its fields, custom questions, wording and rules into this one, then adjust anything you like. This company's closing time and test details are not changed.</p>
+                      <div class="flex gap-2 flex-wrap">
+                        <select x-model="regFormCopyFrom" class="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                          <option value="">Choose a company...</option>
+                          <template x-for="c in companies.filter(x => x.Company_Name !== detail.company.Company_Name)" :key="c.Company_Name">
+                            <option :value="c.Company_Name" x-text="c.Company_Name"></option>
+                          </template>
+                        </select>
+                        <button type="button" @click="copyRegistrationForm()" :disabled="!regFormCopyFrom || regFormCopying"
+                          class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold disabled:opacity-50"
+                          x-text="regFormCopying ? 'Copying...' : 'Copy form'"></button>
+                      </div>
+                    </div>
+
                     <label class="text-xs font-medium text-slate-500">Company Description</label>
                     <textarea x-model="regFormCompanyDescription" rows="3" placeholder="A short blurb about the company — shown to students under the form title, e.g. what the company does, role, package, location."
                       class="w-full mt-1 mb-4 border border-slate-300 rounded-lg px-3 py-2 text-sm resize-y"></textarea>
@@ -4065,6 +4081,21 @@
                         Students will see a live countdown on the form, and submissions stop being accepted the
                         moment this passes. Leave blank to keep registration open indefinitely.
                       </p>
+                    </div>
+
+                    <div class="mb-5 border border-emerald-200 bg-emerald-50 rounded-lg p-4">
+                      <p class="text-sm font-medium text-emerald-900 mb-1">Online test (private link for registered students)</p>
+                      <p class="text-xs text-emerald-800 mb-3">Paste the test link here. It is never shown publicly: a student sees it only after registering, by opening this same registration link and entering their enrollment number, and only once the start time below is reached.</p>
+                      <label class="text-xs font-medium text-slate-500">Test link</label>
+                      <input type="url" x-model="regFormTestLink" placeholder="https://..." class="w-full mt-1 mb-3 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                      <label class="text-xs font-medium text-slate-500">Test start date and time (India time)</label>
+                      <div class="flex items-center gap-2 flex-wrap mt-1 mb-3">
+                        <input type="datetime-local" x-model="regFormTestStartsLocal" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                        <button type="button" x-show="regFormTestStartsLocal" x-cloak @click="regFormTestStartsLocal = ''" class="text-xs text-slate-400 hover:text-red-500 underline">Clear</button>
+                      </div>
+                      <label class="text-xs font-medium text-slate-500">Message shown after registering</label>
+                      <textarea x-model="regFormTestMessage" rows="4" :placeholder="regFormTestDefaultMessage" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm resize-y bg-white"></textarea>
+                      <p class="text-xs text-slate-500 mt-1">Leave blank to use the standard message. You can use <b>{company}</b>, <b>{datetime}</b> and <b>{name}</b> and they are filled in automatically. Clear the link to turn the test off.</p>
                     </div>
 
                     <div class="mb-5 border border-slate-200 rounded-lg p-4 bg-slate-50">
@@ -6420,6 +6451,12 @@ function app() {
     // to/from an absolute ISO timestamp only when talking to the server
     // (see closesAtLocalToIso_ / isoToClosesAtLocal_).
     regFormClosesAtLocal: '',
+    regFormTestLink: '',
+    regFormTestStartsLocal: '',
+    regFormTestMessage: '',
+    regFormTestDefaultMessage: '',
+    regFormCopyFrom: '',
+    regFormCopying: false,
     regFormLink: '',
     // Three ad-hoc "Custom Question" slots on top of the fixed field
     // list — see defaultCustomQuestions_() in Code.gs. Each slot here
@@ -11180,9 +11217,14 @@ function app() {
 
       // The two reads are independent, so they run at the same time (they used to run one after the
       // other, which doubled the wait). The modal shows once both have answered.
-      let optRes = null, cfgRes = null, failed = false;
+      let optRes = null, cfgRes = null, testRes = null, failed = false;
+      this.regFormCopyFrom = '';
       const finish = () => {
-        if (failed || optRes === null || cfgRes === null) return;
+        if (failed || optRes === null || cfgRes === null || testRes === null) return;
+        this.regFormTestLink = (testRes.success && testRes.link) || '';
+        this.regFormTestStartsLocal = this.isoToClosesAtLocal_((testRes.success && testRes.startsAt) || '');
+        this.regFormTestMessage = (testRes.success && testRes.message) || '';
+        this.regFormTestDefaultMessage = (testRes.success && testRes.defaultMessage) || '';
         this.regFormLoading = false;
         this.regFormFieldOptions = optRes.success ? optRes.fields : [];
         if (optRes.success && optRes.courseOptions && optRes.branchOptionsByCourse) {
@@ -11232,6 +11274,30 @@ function app() {
         .withSuccessHandler(r => { cfgRes = r || { success: false }; finish(); })
         .withFailureHandler(fail('current setup'))
         .getRegistrationFormConfig(company);
+      google.script.run
+        .withSuccessHandler(r => { testRes = r || { success: false }; finish(); })
+        .withFailureHandler(() => { testRes = { success: false }; finish(); })
+        .getTestSettings(this.adminToken, company);
+    },
+
+    copyRegistrationForm() {
+      const from = this.regFormCopyFrom;
+      const company = this.detail.company.Company_Name;
+      if (!from) return;
+      if (!confirm('Copy the registration form from "' + from + '" into "' + company + '"?\n\nThis replaces the fields, questions and rules currently set up for ' + company + '.')) return;
+      this.regFormCopying = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          this.regFormCopying = false;
+          if (res && res.success) {
+            this.showToast(res.message || 'Form copied');
+            this.openRegistrationFormModal();   // reload the modal with the copied setup
+          } else {
+            this.showToast((res && res.message) || 'Could not copy the form', 'error');
+          }
+        })
+        .withFailureHandler(err => { this.regFormCopying = false; this.showToast('Error: ' + err.message, 'error'); })
+        .copyRegistrationFormConfig(this.adminToken, from, company);
     },
 
     closeRegistrationFormModal() {
@@ -11247,7 +11313,13 @@ function app() {
           this.regFormSaving = false;
           if (res.success) {
             this.regFormLink = res.link;
-            this.showToast('Registration form saved — link is ready to share');
+            google.script.run
+              .withSuccessHandler(t => {
+                if (t && t.success) this.showToast('Registration form saved — link is ready to share');
+                else this.showToast('Form saved, but the test settings were not: ' + ((t && t.message) || 'unknown error'), 'error');
+              })
+              .withFailureHandler(err => this.showToast('Form saved, but the test settings were not: ' + err.message, 'error'))
+              .saveTestSettings(this.adminToken, company, this.regFormTestLink, this.closesAtLocalToIso_(this.regFormTestStartsLocal), this.regFormTestMessage);
           } else {
             this.showToast(res.message || 'Failed to save registration form', 'error');
           }

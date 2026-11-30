@@ -206,8 +206,10 @@
         <p id="closedText">This drive is no longer accepting registrations.</p>
       </div>
       <div id="closedLookup" class="lookup-box hidden">
-        <label for="closedEnrollment">Already registered? Enter your enrollment number to see your online test details.</label>
+        <label for="closedEnrollment">Already registered? Enter your enrollment number and mobile digits to see your online test details.</label>
         <input id="closedEnrollment" type="text" autocomplete="off" autocapitalize="characters" placeholder="e.g. 21CS1234">
+        <label for="closedMobile" style="margin-top:10px;display:block;">Last 4 digits of your registered mobile number</label>
+        <input id="closedMobile" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="e.g. 4821">
         <div class="err" id="closedLookupErr" style="display:none;"></div>
         <button type="button" id="closedLookupBtn">View my test details</button>
       </div>
@@ -246,6 +248,21 @@
         <div class="field-hint">No spaces allowed. We'll check your eligibility for this drive before showing the rest of the form.</div>
         <div class="err" id="gateErr" style="display:none;"></div>
         <button type="submit" id="gateSubmitBtn">Continue</button>
+      </form>
+    </div>
+
+    <div id="testVerifyState" class="hidden">
+      <form id="testVerifyForm">
+        <div class="result ok" style="margin-bottom:14px;">
+          <div class="icon">✓</div>
+          <h2>You are already registered</h2>
+          <p>To see your online test details, confirm it is you.</p>
+        </div>
+        <label for="verifyMobile">Last 4 digits of your registered mobile number <span class="req">*</span></label>
+        <input id="verifyMobile" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="e.g. 4821">
+        <div class="err" id="verifyErr" style="display:none;"></div>
+        <button type="submit" id="verifyBtn">Show my test details</button>
+        <div class="field-hint" style="margin-top:10px;"><a href="#" id="verifyBack">Use a different enrollment number</a></div>
       </form>
     </div>
 
@@ -308,7 +325,7 @@
   const DEFAULT_MAX_CV_BYTES = 5 * 1024 * 1024; // 5 MB fallback if server didn't send a limit
 
   function show(id) {
-    ['loadingState', 'errorState', 'closedState', 'notEligibleState', 'enrollmentGate', 'formView', 'successState'].forEach(s => {
+    ['loadingState', 'errorState', 'closedState', 'notEligibleState', 'testVerifyState', 'enrollmentGate', 'formView', 'successState'].forEach(s => {
       document.getElementById(s).classList.toggle('hidden', s !== id);
     });
     // The company header (logo/heading/JD link/countdown) sits alongside
@@ -383,6 +400,7 @@
   let testTimerId = null;
   let testSkewMs = 0;       // server clock minus this device's clock, so a wrong phone clock can't unlock the test early
   let testEnrollment = '';
+  let testCred = { mobile4: '', ticket: '' };
 
   function stopTestTimer_() { if (testTimerId) { clearInterval(testTimerId); testTimerId = null; } }
 
@@ -430,15 +448,16 @@
           else { status.textContent = 'Almost time...'; testTimerId = setTimeout(tick, 3000); }
         })
         .withFailureHandler(() => { testTimerId = setTimeout(tick, 5000); })
-        .getTestAccess(companyName, testEnrollment);
+        .getTestAccess(companyName, testEnrollment, testCred.mobile4, testCred.ticket);
     }
     if (startMs) { tick(); if (!btn.classList.contains('disabled')) return; testTimerId = setInterval(tick, 1000); }
   }
 
   // Asks the server for this student's test details. Calls onNone() when there is no test for this
   // drive or the student isn't registered, onError(message) for anything else.
-  function loadTestAccess_(enrollment, onShown, onNone, onError) {
+  function loadTestAccess_(enrollment, cred, onShown, onNone, onError) {
     testEnrollment = enrollment;
+    testCred = { mobile4: (cred && cred.mobile4) || '', ticket: (cred && cred.ticket) || '' };
     google.script.run
       .withSuccessHandler(r => {
         if (r && r.success && r.configured) {
@@ -448,11 +467,36 @@
           document.getElementById('qrNote').style.display = 'none';
           if (onShown) onShown(r);
         } else if (r && r.success && !r.configured) { if (onNone) onNone(); }
-        else if (onError) onError((r && r.message) || 'Could not load your test details.');
+        else if (onError) onError((r && r.message) || 'Could not load your test details.', r || {});
       })
-      .withFailureHandler(err => { if (onError) onError('Error: ' + err.message); })
-      .getTestAccess(companyName, enrollment);
+      .withFailureHandler(err => { if (onError) onError('Error: ' + err.message, {}); })
+      .getTestAccess(companyName, enrollment, testCred.mobile4, testCred.ticket);
   }
+
+  // Second check for already-registered students: last 4 digits of the registered mobile number.
+  let verifyEnrollment = '';
+  document.getElementById('verifyMobile').addEventListener('input', function () {
+    const digits = this.value.replace(/\D/g, '').slice(0, 4);
+    if (digits !== this.value) this.value = digits;
+  });
+  document.getElementById('verifyBack').addEventListener('click', function (e) {
+    e.preventDefault();
+    gateEnrollmentInput.value = verifyEnrollment;
+    show('enrollmentGate');
+  });
+  document.getElementById('testVerifyForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const err = document.getElementById('verifyErr');
+    const btn = document.getElementById('verifyBtn');
+    const mobile4 = document.getElementById('verifyMobile').value.replace(/\D/g, '');
+    err.style.display = 'none';
+    if (mobile4.length !== 4) { err.textContent = 'Enter exactly 4 digits.'; err.style.display = 'block'; return; }
+    btn.disabled = true; btn.textContent = 'Checking...';
+    const reset = () => { btn.disabled = false; btn.textContent = 'Show my test details'; };
+    loadTestAccess_(verifyEnrollment, { mobile4: mobile4 }, reset,
+      () => { reset(); err.textContent = 'There is no online test set up for this drive.'; err.style.display = 'block'; },
+      msg => { reset(); err.textContent = msg; err.style.display = 'block'; });
+  });
 
   // Closed-registration screen: registered students can still look up their test details.
   document.getElementById('closedLookupBtn').addEventListener('click', function () {
@@ -463,7 +507,7 @@
     if (!en) { err.textContent = 'Enter your enrollment number.'; err.style.display = 'block'; return; }
     const btn = this; btn.disabled = true; btn.textContent = 'Checking...';
     const reset = () => { btn.disabled = false; btn.textContent = 'View my test details'; };
-    loadTestAccess_(en, reset,
+    loadTestAccess_(en, { mobile4: document.getElementById('closedMobile').value.replace(/\D/g, '') }, reset,
       () => { reset(); err.textContent = 'There is no online test set up for this drive.'; err.style.display = 'block'; },
       msg => { reset(); err.textContent = msg; err.style.display = 'block'; });
   });
@@ -996,11 +1040,10 @@
         if (!res.success) {
           if (res.closed) { showClosed(res.message); return; }
           if (res.alreadyRegistered && formConfig && formConfig.hasTest) {
-            gateSubmitBtn.disabled = true; gateSubmitBtn.textContent = 'Opening...';
-            const back = () => { gateSubmitBtn.disabled = false; gateSubmitBtn.textContent = 'Continue'; };
-            loadTestAccess_(enrollment, back,
-              () => { back(); showNotEligible(res.message); },
-              msg => { back(); showNotEligible(msg); });
+            verifyEnrollment = enrollment;
+            document.getElementById('verifyMobile').value = '';
+            document.getElementById('verifyErr').style.display = 'none';
+            show('testVerifyState');
             return;
           }
           showNotEligible(res.message);
@@ -1200,7 +1243,7 @@
         // If this drive has an online test, swap in the congratulations message + test button.
         if (formConfig && formConfig.hasTest) {
           const qrWasShown = document.getElementById('qrNote').style.display === 'block';
-          loadTestAccess_(enrollment, () => { if (qrWasShown) document.getElementById('qrNote').style.display = 'block'; }, null, null);
+          loadTestAccess_(enrollment, { ticket: res.testTicket || '' }, () => { if (qrWasShown) document.getElementById('qrNote').style.display = 'block'; }, null, null);
         }
       })
       .withFailureHandler(err => {

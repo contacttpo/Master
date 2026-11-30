@@ -1,4 +1,16 @@
 {
+  "redirects": [
+    {
+      "source": "/Index.html",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/",
@@ -123,7 +135,18 @@
     },
     {
       "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "page",
+          "value": "admin"
+        }
+      ],
       "destination": "/Index.html"
+    },
+    {
+      "source": "/",
+      "destination": "/Welcome.html"
     }
   ],
   "functions": {

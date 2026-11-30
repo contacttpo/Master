@@ -2,12 +2,12 @@
   "redirects": [
     {
       "source": "/Index.html",
-      "destination": "/",
+      "destination": "/?page=admin",
       "permanent": false
     },
     {
       "source": "/index.html",
-      "destination": "/",
+      "destination": "/?page=admin",
       "permanent": false
     }
   ],

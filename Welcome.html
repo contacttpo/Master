@@ -10,6 +10,12 @@
   h1{font-size:20px;margin:0 0 10px}
   p{margin:0;line-height:1.6;color:#475569;font-size:15px}
 </style>
+<script>
+  // Installed/downloaded app (standalone) -> admin. Normal browser visitors (students) never match this.
+  if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+    location.replace('/?page=admin');
+  }
+</script>
 </head>
 <body>
   <div class="card">

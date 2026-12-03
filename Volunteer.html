@@ -459,6 +459,24 @@
   html.dark .topbar .rd, html.dark .logoutLink, html.dark .card .rd { color: #7fb6e6; }
   html.dark .student { background: #17233b; }
   html.dark #themeBtn { background: #17233b; color: #f6c58f; border-color: #33445f; }
+
+  /* ---- Compact controls (smaller, tidier buttons) ---- */
+  .btn { padding: 10px 14px; font-size: 14.5px; border-radius: 10px; }
+  .btn.sm { padding: 7px 11px; font-size: 13px; border-radius: 8px; }
+  .backBtn { padding: 7px 12px; font-size: 13px; }
+  .sessBtn { padding: 9px 8px; font-size: 12.5px; border-radius: 9px; }
+  .cnt { padding: 6px 9px; min-width: 58px; border-radius: 10px; }
+  .cnt .n { font-size: 17px; } .cnt .l { font-size: 10px; }
+  .bulkBar { padding: 8px 10px; min-height: 0; }
+  .bulkActions { gap: 6px; }
+  .bulkBtn { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+  .groupToggle, .companyToggle { padding-top: 10px; padding-bottom: 10px; }
+  /* Undo bar */
+  #undoBar { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; display: none;
+    align-items: center; gap: 12px; background: #1e293b; color: #fff; padding: 9px 12px 9px 16px; border-radius: 12px;
+    font-size: 13.5px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.3); max-width: 92vw; }
+  #undoBar.show { display: flex; }
+  #undoBar button { background: #fbbf24; color: #1e293b; border: none; border-radius: 8px; padding: 6px 12px; font-weight: 800; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -482,6 +500,21 @@
   const app = document.getElementById('app');
   const toastEl = document.getElementById('toast');
   let toastTimer = null;
+  const undoBarEl = document.createElement('div');
+  undoBarEl.id = 'undoBar';
+  document.body.appendChild(undoBarEl);
+  let undoTimer = null;
+  function hideUndo_() { undoBarEl.classList.remove('show'); clearTimeout(undoTimer); }
+  // Shows "<msg> [Undo]" for 10s. onUndo runs once if tapped.
+  function showUndo_(msg, onUndo) {
+    clearTimeout(undoTimer);
+    undoBarEl.innerHTML = '<span></span><button type="button">Undo</button>';
+    undoBarEl.firstChild.textContent = msg;
+    undoBarEl.lastChild.onclick = () => { hideUndo_(); onUndo(); };
+    undoBarEl.classList.add('show');
+    undoTimer = setTimeout(hideUndo_, 10000);
+  }
+
   function toast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
@@ -1819,6 +1852,39 @@
     }
   }
 
+  // Put every student of a just-confirmed batch back to what they had before.
+  // Students are grouped by their previous result so it costs one server call per distinct old value.
+  function undoBulk_(a, ids, before, status) {
+    const newVal = status === 'Pending' ? '' : status;
+    const groups = {};
+    ids.forEach(en => {
+      const s = state.students.find(x => String(x.Enrollment_No) === String(en));
+      if (!s || String(s.Result || '') !== newVal) return;     // changed since - leave it alone
+      const old = String(before[en] || '');
+      (groups[old] = groups[old] || []).push(en);
+    });
+    const olds = Object.keys(groups);
+    if (!olds.length) { toast('Nothing to undo.'); return; }
+    olds.forEach(old => groups[old].forEach(en => {
+      const s = state.students.find(x => String(x.Enrollment_No) === String(en));
+      if (s) s.Result = old;
+    }));
+    refreshBoardDataOnly();
+    let left = olds.length, failed = false;
+    state.pendingWrites++;
+    olds.forEach(old => {
+      google.script.run
+        .withSuccessHandler(res => { if (!res || !res.success) failed = true; if (--left === 0) done(); })
+        .withFailureHandler(() => { failed = true; if (--left === 0) done(); })
+        .bulkSetRoundStatus(a.Company_Name, a.Round_Name, groups[old], old, null, a.Volunteer_Name, a.Volunteer_Mobile);
+    });
+    function done() {
+      state.pendingWrites--;
+      toast(failed ? 'Undo failed for some students - please check the list.' : 'Undone.');
+      if (failed) loadBoard(false);
+    }
+  }
+
   function confirmMark() {
     const a = state.current;
     const status = state.markMode;
@@ -1843,6 +1909,10 @@
       : 'Mark ' + ids.length + ' student' + (ids.length > 1 ? 's' : '') + ' as ' + status + '?') +
       (warn ? '\n\n⚠ This will CHANGE the existing result of ' + warn + '.' : '');
     if (!confirm(msg)) return;
+    if (ids.length > 10) {
+      const typed = prompt('Large batch: ' + ids.length + ' students will be set to ' + status + '.\n\nType ' + ids.length + ' to confirm.');
+      if (String(typed || '').trim() !== String(ids.length)) { toast('Cancelled - nothing was changed.'); return; }
+    }
     // SPEED (perceived): update the screen immediately and let the server
     // catch up in the background; put the old values back if it fails.
     const before = {};
@@ -1864,9 +1934,10 @@
       .withSuccessHandler(res => {
         state.pendingWrites--;
         if (!res.success) { undoLocal(); toast(res.message || 'Could not update.'); return; }
-        toast(status === 'Pending' ? ids.length + ' reset to Pending.' : status === 'Shortlisted'
+        const doneMsg = status === 'Pending' ? ids.length + ' reset to Pending.' : status === 'Shortlisted'
           ? ids.length + ' shortlisted — carried into the next round automatically.'
-          : ids.length + ' marked ' + status + '.');
+          : ids.length + ' marked ' + status + '.';
+        showUndo_(doneMsg, () => undoBulk_(a, ids, before, status));
       })
       .withFailureHandler(err => { state.pendingWrites--; undoLocal(); toast('Error: ' + err.message); })
       .bulkSetRoundStatus(a.Company_Name, a.Round_Name, ids, status === 'Pending' ? '' : status, null, a.Volunteer_Name, a.Volunteer_Mobile);

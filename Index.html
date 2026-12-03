@@ -836,6 +836,7 @@
                     <div class="text-sm text-indigo-600" x-text="r.Round_Name + ' · ' + r.total + ' student(s)'"></div>
                     <div class="flex flex-wrap gap-1.5 mt-2">
                       <button type="button" @click="toggleChip('fab', r, 'Pending')" :class="chipClass('fab', r, 'Pending')" class="chip-btn bg-slate-100 text-slate-600 text-[11px] font-bold px-2 py-0.5 rounded-full cursor-pointer hover:brightness-95 transition" title="Show Pending students" x-text="'Pending ' + r.counts.Pending"></button>
+                      <button type="button" @click="toggleChip('fab', r, 'Present')" :class="chipClass('fab', r, 'Present')" class="chip-btn bg-teal-100 text-teal-700 text-[11px] font-bold px-2 py-0.5 rounded-full cursor-pointer hover:brightness-95 transition" title="Show Present students" x-text="'Present ' + (r.counts.Present || 0)"></button>
                       <button type="button" @click="toggleChip('fab', r, 'Appeared')" :class="chipClass('fab', r, 'Appeared')" class="chip-btn bg-sky-100 text-sky-700 text-[11px] font-bold px-2 py-0.5 rounded-full cursor-pointer hover:brightness-95 transition" title="Show Appeared students" x-text="'Appeared ' + r.counts.Appeared"></button>
                       <button type="button" @click="toggleChip('fab', r, 'Shortlisted')" :class="chipClass('fab', r, 'Shortlisted')" class="chip-btn bg-amber-100 text-amber-700 text-[11px] font-bold px-2 py-0.5 rounded-full cursor-pointer hover:brightness-95 transition" title="Show Shortlisted students" x-text="'Shortlisted ' + r.counts.Shortlisted"></button>
                       <button type="button" @click="toggleChip('fab', r, 'Rejected')" :class="chipClass('fab', r, 'Rejected')" class="chip-btn bg-red-100 text-red-700 text-[11px] font-bold px-2 py-0.5 rounded-full cursor-pointer hover:brightness-95 transition" title="Show Rejected students" x-text="'Rejected ' + r.counts.Rejected"></button>
@@ -2191,6 +2192,7 @@
                     </div>
                     <div class="flex flex-wrap gap-2 mt-3" x-show="!r.isAttendance">
                       <button type="button" @click="toggleChip('live', r, 'Pending')" :class="chipClass('live', r, 'Pending')" class="chip-btn bg-slate-100 text-slate-600 text-xs font-bold px-2.5 py-1 rounded-full cursor-pointer hover:brightness-95 transition" title="Show Pending students" x-text="'Pending ' + r.counts.Pending"></button>
+                      <button type="button" @click="toggleChip('live', r, 'Present')" :class="chipClass('live', r, 'Present')" class="chip-btn bg-teal-100 text-teal-700 text-xs font-bold px-2.5 py-1 rounded-full cursor-pointer hover:brightness-95 transition" title="Show Present students" x-text="'Present ' + (r.counts.Present || 0)"></button>
                       <button type="button" @click="toggleChip('live', r, 'Appeared')" :class="chipClass('live', r, 'Appeared')" class="chip-btn bg-sky-100 text-sky-700 text-xs font-bold px-2.5 py-1 rounded-full cursor-pointer hover:brightness-95 transition" title="Show Appeared students" x-text="'Appeared ' + r.counts.Appeared"></button>
                       <button type="button" @click="toggleChip('live', r, 'Shortlisted')" :class="chipClass('live', r, 'Shortlisted')" class="chip-btn bg-amber-100 text-amber-700 text-xs font-bold px-2.5 py-1 rounded-full cursor-pointer hover:brightness-95 transition" title="Show Shortlisted students" x-text="'Shortlisted ' + r.counts.Shortlisted"></button>
                       <button type="button" @click="toggleChip('live', r, 'Rejected')" :class="chipClass('live', r, 'Rejected')" class="chip-btn bg-red-100 text-red-700 text-xs font-bold px-2.5 py-1 rounded-full cursor-pointer hover:brightness-95 transition" title="Show Rejected students" x-text="'Rejected ' + r.counts.Rejected"></button>
@@ -2326,6 +2328,7 @@
                     </div>
                     <div class="flex flex-wrap gap-1.5 mt-1.5">
                       <button type="button" @click="toggleChip('drive', r, 'Pending')" :class="chipClass('drive', r, 'Pending')" class="chip-btn bg-slate-100 text-slate-600 text-xs font-bold px-2.5 py-1 rounded-full cursor-pointer hover:brightness-95" title="Show Pending students" x-text="'Pending ' + (r.Students_Pending || 0)"></button>
+                      <button type="button" @click="toggleChip('drive', r, 'Present')" :class="chipClass('drive', r, 'Present')" class="chip-btn bg-teal-100 text-teal-700 text-xs font-bold px-2.5 py-1 rounded-full cursor-pointer hover:brightness-95" title="Show Present students" x-text="'Present ' + (r.Students_Present || 0)"></button>
                       <button type="button" @click="toggleChip('drive', r, 'Appeared')" :class="chipClass('drive', r, 'Appeared')" class="chip-btn bg-sky-100 text-sky-700 text-xs font-bold px-2.5 py-1 rounded-full cursor-pointer hover:brightness-95" title="Show Appeared students" x-text="'Appeared ' + (r.Students_AppearedNow || 0)"></button>
                       <button type="button" @click="toggleChip('drive', r, 'Shortlisted')" :class="chipClass('drive', r, 'Shortlisted')" class="chip-btn bg-amber-100 text-amber-700 text-xs font-bold px-2.5 py-1 rounded-full cursor-pointer hover:brightness-95" title="Show Shortlisted students" x-text="'Shortlisted ' + r.Students_Shortlisted"></button>
                       <button type="button" @click="toggleChip('drive', r, 'Rejected')" :class="chipClass('drive', r, 'Rejected')" class="chip-btn bg-red-100 text-red-700 text-xs font-bold px-2.5 py-1 rounded-full cursor-pointer hover:brightness-95" title="Show Rejected students" x-text="'Rejected ' + r.Students_Rejected"></button>
@@ -2479,7 +2482,7 @@
                 </label>
               </template>
             </div>
-            <p class="text-xs text-slate-400 -mt-2 mb-3" x-show="!isGD(driveBoard.Round_Type)">CSV needs two columns: "Enrollment No" and "Result" (Appeared / Shortlisted / Rejected / Selected / Absent).</p>
+            <p class="text-xs text-slate-400 -mt-2 mb-3" x-show="!isGD(driveBoard.Round_Type)">CSV needs two columns: "Enrollment No" and "Result" (Present / Appeared / Shortlisted / Rejected / Selected / Absent).</p>
 
             <input x-model="driveBoardSearch" placeholder="Search by name or enrollment number…" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-base mb-4">
 
@@ -2489,6 +2492,7 @@
                 <button @click="selectAllVisibleDrive()" class="text-xs font-semibold text-indigo-600 hover:underline" x-text="allVisibleDriveBoardSelected ? 'Deselect all visible' : 'Select all visible'"></button>
               </div>
               <div class="flex gap-2 flex-wrap">
+                <button @click="bulkMarkDrive('Present')" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-white bg-teal-600 disabled:opacity-40 disabled:cursor-not-allowed">Mark Present</button>
                 <button @click="bulkMarkDrive('Shortlisted')" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-white bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed">Mark Shortlisted</button>
                 <button @click="bulkMarkDrive('Rejected')" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-white bg-red-600 disabled:opacity-40 disabled:cursor-not-allowed">Mark Rejected</button>
                 <button @click="bulkMarkDrive('Absent')" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-white bg-slate-500 disabled:opacity-40 disabled:cursor-not-allowed">Mark Absent</button>
@@ -2509,8 +2513,9 @@
                       <div class="font-semibold text-slate-800" x-text="s.Student_Name || '(no name)'"></div>
                       <div class="text-sm text-slate-500 mb-1" x-text="s.Enrollment_No + ' · ' + (s.Branch||'') + (s.College ? ' · ' + s.College : '')"></div>
                       <span x-show="s.Result" class="drow-badge text-xs font-bold px-2 py-0.5 rounded-full inline-block"
-                            :class="{'bg-sky-100 text-sky-700': s.Result==='Appeared','bg-amber-100 text-amber-700': s.Result==='Shortlisted','bg-red-100 text-red-700': s.Result==='Rejected','bg-emerald-100 text-emerald-700': s.Result==='Selected','bg-slate-200 text-slate-600': s.Result==='Absent'}"
+                            :class="{'bg-teal-100 text-teal-700': s.Result==='Present','bg-sky-100 text-sky-700': s.Result==='Appeared','bg-amber-100 text-amber-700': s.Result==='Shortlisted','bg-red-100 text-red-700': s.Result==='Rejected','bg-emerald-100 text-emerald-700': s.Result==='Selected','bg-slate-200 text-slate-600': s.Result==='Absent'}"
                             x-text="s.Result"></span>
+                      <button @click="setDriveStatus(s.Enrollment_No, s.Result==='Present' ? '' : 'Present')" class="text-xs font-semibold text-slate-400 hover:text-teal-600 ml-2">Toggle Present</button>
                       <button @click="setDriveStatus(s.Enrollment_No, s.Result==='Appeared' ? '' : 'Appeared')" class="text-xs font-semibold text-slate-400 hover:text-sky-600 ml-2">Toggle Appeared</button>
                     </div>
                   </div>
@@ -2552,9 +2557,10 @@
                           <div class="flex-1">
                             <div class="font-medium text-slate-800 text-sm" x-text="s.Student_Name + ' (' + s.Enrollment_No + ')'"></div>
                             <span x-show="s.Result" class="drow-badge text-xs font-bold px-2 py-0.5 rounded-full inline-block mt-1"
-                                  :class="{'bg-sky-100 text-sky-700': s.Result==='Appeared','bg-amber-100 text-amber-700': s.Result==='Shortlisted','bg-red-100 text-red-700': s.Result==='Rejected','bg-emerald-100 text-emerald-700': s.Result==='Selected','bg-slate-200 text-slate-600': s.Result==='Absent'}"
+                                  :class="{'bg-teal-100 text-teal-700': s.Result==='Present','bg-sky-100 text-sky-700': s.Result==='Appeared','bg-amber-100 text-amber-700': s.Result==='Shortlisted','bg-red-100 text-red-700': s.Result==='Rejected','bg-emerald-100 text-emerald-700': s.Result==='Selected','bg-slate-200 text-slate-600': s.Result==='Absent'}"
                                   x-text="s.Result"></span>
                             <div class="flex flex-wrap gap-3 mt-1.5">
+                              <button @click="setDriveStatus(s.Enrollment_No, s.Result==='Present' ? '' : 'Present')" class="text-xs font-semibold text-slate-400 hover:text-teal-600 mr-2">Toggle Present</button>
                               <button @click="setDriveStatus(s.Enrollment_No, s.Result==='Appeared' ? '' : 'Appeared')" class="text-xs font-semibold text-slate-400 hover:text-sky-600">Toggle Appeared</button>
                               <button @click="removeFromDriveGroup(s.Enrollment_No)" class="text-xs font-semibold text-slate-400 hover:text-red-600">Remove</button>
                               <button @click="moveFromDriveGroup(s.Enrollment_No)" class="text-xs font-semibold text-slate-400 hover:text-indigo-600">Move</button>
@@ -3360,7 +3366,7 @@
         <div x-show="downloadModal.source === 'round'" x-cloak class="mb-4">
           <p class="text-xs font-medium text-slate-500 mb-1.5">Filter by Result</p>
           <div class="flex gap-2 flex-wrap">
-            <template x-for="opt in ['All', 'Pending', 'Shortlisted', 'Selected', 'Rejected', 'Absent']" :key="opt">
+            <template x-for="opt in ['All', 'Pending', 'Present', 'Shortlisted', 'Selected', 'Rejected', 'Absent']" :key="opt">
               <button @click="downloadModal.resultFilter = opt" class="text-sm px-4 py-2 rounded-lg border"
                 :class="downloadModal.resultFilter === opt ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-slate-300 text-slate-600 hover:bg-slate-50'"
                 x-text="opt"></button>
@@ -3923,22 +3929,6 @@
 
                 <template x-if="!regFormLoading">
                   <div>
-                    <div class="mb-5 border border-indigo-200 bg-indigo-50 rounded-lg p-4">
-                      <p class="text-sm font-medium text-indigo-900 mb-1">Copy from another company</p>
-                      <p class="text-xs text-indigo-700 mb-2">Already built a similar form? Copy its fields, custom questions, wording and rules into this one, then adjust anything you like. This company's closing time and test details are not changed.</p>
-                      <div class="flex gap-2 flex-wrap">
-                        <select x-model="regFormCopyFrom" class="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
-                          <option value="">Choose a company...</option>
-                          <template x-for="c in companies.filter(x => x.Company_Name !== detail.company.Company_Name)" :key="c.Company_Name">
-                            <option :value="c.Company_Name" x-text="c.Company_Name"></option>
-                          </template>
-                        </select>
-                        <button type="button" @click="copyRegistrationForm()" :disabled="!regFormCopyFrom || regFormCopying"
-                          class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold disabled:opacity-50"
-                          x-text="regFormCopying ? 'Copying...' : 'Copy form'"></button>
-                      </div>
-                    </div>
-
                     <label class="text-xs font-medium text-slate-500">Company Description</label>
                     <textarea x-model="regFormCompanyDescription" rows="3" placeholder="A short blurb about the company — shown to students under the form title, e.g. what the company does, role, package, location."
                       class="w-full mt-1 mb-4 border border-slate-300 rounded-lg px-3 py-2 text-sm resize-y"></textarea>
@@ -4083,21 +4073,6 @@
                       </p>
                     </div>
 
-                    <div class="mb-5 border border-emerald-200 bg-emerald-50 rounded-lg p-4">
-                      <p class="text-sm font-medium text-emerald-900 mb-1">Online test (private link for registered students)</p>
-                      <p class="text-xs text-emerald-800 mb-3">Paste the test link here. It is never shown publicly: a student sees it only after registering, by opening this same registration link and entering their enrollment number, and only once the start time below is reached.</p>
-                      <label class="text-xs font-medium text-slate-500">Test link</label>
-                      <input type="url" x-model="regFormTestLink" placeholder="https://..." class="w-full mt-1 mb-3 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
-                      <label class="text-xs font-medium text-slate-500">Test start date and time (India time)</label>
-                      <div class="flex items-center gap-2 flex-wrap mt-1 mb-3">
-                        <input type="datetime-local" x-model="regFormTestStartsLocal" class="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
-                        <button type="button" x-show="regFormTestStartsLocal" x-cloak @click="regFormTestStartsLocal = ''" class="text-xs text-slate-400 hover:text-red-500 underline">Clear</button>
-                      </div>
-                      <label class="text-xs font-medium text-slate-500">Message shown after registering</label>
-                      <textarea x-model="regFormTestMessage" rows="4" :placeholder="regFormTestDefaultMessage" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm resize-y bg-white"></textarea>
-                      <p class="text-xs text-slate-500 mt-1">Leave blank to use the standard message. You can use <b>{company}</b>, <b>{datetime}</b> and <b>{name}</b> and they are filled in automatically. Clear the link to turn the test off.</p>
-                    </div>
-
                     <div class="mb-5 border border-slate-200 rounded-lg p-4 bg-slate-50">
                       <p class="text-sm font-medium text-slate-700 mb-2">Are already-placed students allowed to register?</p>
                       <div class="flex gap-5 mb-3">
@@ -4133,6 +4108,73 @@
                       <div class="flex items-center gap-2">
                         <input type="text" readonly :value="regFormLink" class="flex-1 text-sm bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-600" @click="$event.target.select()">
                         <button @click="copyRegistrationFormLink()" class="text-sm border border-indigo-200 text-indigo-700 hover:bg-indigo-50 bg-white px-3 py-2 rounded-lg whitespace-nowrap">Copy</button>
+                      </div>
+                    </div>
+
+                    <!-- Private test link: e-mailed to registered students at a set time. Never shown on the registration form. -->
+                    <div class="mt-6 pt-5 border-t border-slate-100">
+                      <h4 class="text-sm font-semibold text-slate-700">Online test link by e-mail <span class="text-xs font-normal text-slate-400">— kept private, sent only to registered students</span></h4>
+                      <p class="text-xs text-slate-400 mt-1 mb-3">
+                        Paste the company's external test link. It is stored privately and is <b>not</b> part of the registration link or form.
+                        At the time you choose, every student registered for this company gets it by e-mail. Students who register later get it too, until the stop time.
+                      </p>
+                      <div x-show="ptl.loading" class="text-xs text-slate-400 mb-2">Loading…</div>
+
+                      <label class="text-xs font-medium text-slate-500">Test link</label>
+                      <input type="url" x-model="ptl.link" placeholder="https://..." autocomplete="off"
+                        class="w-full mt-1 mb-3 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+
+                      <label class="text-xs font-medium text-slate-500">E-mail subject (optional)</label>
+                      <input type="text" x-model="ptl.subject" placeholder="Online test link - {company} | Placement Cell, GGITS" autocomplete="off"
+                        class="w-full mt-1 mb-3 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+
+                      <label class="text-xs font-medium text-slate-500">Message in the e-mail (optional)</label>
+                      <textarea x-model="ptl.message" rows="3" placeholder="e.g. Test on 3 Dec, 10:00 AM – 11:00 AM. Use Chrome and keep your ID card ready. You can use {name} and {company}."
+                        class="w-full mt-1 mb-3 border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+
+                      <div class="grid grid-cols-2 gap-3 mb-3">
+                        <div>
+                          <label class="text-xs font-medium text-slate-500">Send the link at</label>
+                          <input type="datetime-local" x-model="ptl.sendAtLocal" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                        </div>
+                        <div>
+                          <label class="text-xs font-medium text-slate-500">Stop sending after (optional)</label>
+                          <input type="datetime-local" x-model="ptl.stopAtLocal" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                        </div>
+                      </div>
+                      <p class="text-xs text-slate-400 mb-3">Leave “Stop sending after” empty to stop automatically 3 days after the send time. Leave “Send the link at” empty to send only when you press “Send now”.</p>
+
+                      <label class="flex items-center gap-2 mb-3 text-sm">
+                        <input type="checkbox" x-model="ptl.isActive" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                        Sending is switched on
+                      </label>
+
+                      <div class="flex gap-2 items-center flex-wrap">
+                        <button @click="savePrivateTestLink()" :disabled="ptl.saving"
+                          class="text-sm bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-700 hover:to-indigo-600 text-white font-medium px-4 py-2 rounded-lg disabled:opacity-50">
+                          <span x-text="ptl.saving ? 'Saving...' : 'Save & schedule'"></span>
+                        </button>
+                        <button @click="sendPrivateTestPreview()" :disabled="!ptl.saved || ptl.busy"
+                          class="text-sm border border-indigo-200 text-indigo-700 hover:bg-indigo-50 bg-white px-3 py-2 rounded-lg disabled:opacity-40">Send me a test e-mail</button>
+                        <button @click="sendPrivateTestNow()" :disabled="!ptl.saved || ptl.busy"
+                          class="text-sm border border-amber-300 text-amber-700 hover:bg-amber-50 bg-white px-3 py-2 rounded-lg disabled:opacity-40">Send now to everyone registered</button>
+                      </div>
+                      <p x-show="!ptl.saved" class="text-xs text-slate-400 mt-2">Save first — the test and “Send now” buttons use the saved link.</p>
+
+                      <div x-show="ptl.stats" x-cloak class="mt-4 bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                          <span class="font-medium text-slate-700" x-text="ptl.status || 'Not scheduled yet'"></span>
+                          <button @click="loadPrivateTestLink()" class="text-xs text-indigo-600 hover:underline">Refresh</button>
+                        </div>
+                        <p class="text-slate-500 text-xs" x-show="ptl.stats">
+                          <span x-text="(ptl.stats && ptl.stats.registered) + ' registered'"></span> ·
+                          <span x-text="(ptl.stats && ptl.stats.sent) + ' sent'"></span> ·
+                          <span x-text="(ptl.stats && ptl.stats.waiting) + ' waiting'"></span> ·
+                          <span x-text="(ptl.stats && ptl.stats.noEmail) + ' with no e-mail address'"></span> ·
+                          <span x-text="(ptl.stats && ptl.stats.failed) + ' failed'"></span>
+                          <span x-show="ptl.quota > 0"> · <span x-text="ptl.quota"></span> e-mails left today</span>
+                        </p>
+                        <p class="text-xs text-slate-400 mt-1">Every e-mail attempt is recorded in the “Test_Link_Sent” tab of the spreadsheet.</p>
                       </div>
                     </div>
                   </div>
@@ -5473,6 +5515,10 @@
                   class="text-xs font-medium px-2.5 py-1 rounded-full border transition-colors"
                   :class="roundListFilter === 'Pending' ? 'bg-slate-600 border-slate-600 text-white' : 'bg-slate-100 border-slate-100 text-slate-600 hover:bg-slate-200'"
                   x-text="roundResultCounts().pending + ' Pending'"></button>
+                <button type="button" @click="setRoundListFilter('Present')"
+                  class="text-xs font-medium px-2.5 py-1 rounded-full border transition-colors"
+                  :class="roundListFilter === 'Present' ? 'bg-teal-600 border-teal-600 text-white' : 'bg-teal-100 border-teal-100 text-teal-700 hover:bg-teal-200'"
+                  x-text="roundResultCounts().present + ' Present'"></button>
                 <button type="button" @click="setRoundListFilter('Shortlisted')"
                   class="text-xs font-medium px-2.5 py-1 rounded-full border transition-colors"
                   :class="roundListFilter === 'Shortlisted' ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-emerald-100 border-emerald-100 text-emerald-700 hover:bg-emerald-200'"
@@ -5648,6 +5694,7 @@
                     <label class="text-xs font-medium text-slate-500">Result</label>
                     <select x-model="roundStudentForm.Result" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
                       <option value="">Pending</option>
+                      <option value="Present">Present</option>
                       <option value="Shortlisted">Shortlisted</option>
                       <option value="Selected">Selected</option>
                       <option value="Rejected">Rejected</option>
@@ -5721,6 +5768,7 @@
                    class="flex flex-wrap items-center gap-2 mb-2 px-3 py-2 rounded-lg bg-indigo-50 border border-indigo-200 sticky top-0 z-20">
                 <span class="text-sm font-semibold text-indigo-800" x-text="roundSelCount() + ' selected'"></span>
                 <span class="text-xs text-indigo-400 mr-1">Mark as:</span>
+                <button type="button" @click="bulkMarkRoundSelected('Present')" class="text-xs font-bold px-3 py-1.5 rounded-lg text-white bg-teal-600 hover:bg-teal-700">Present</button>
                 <button type="button" @click="bulkMarkRoundSelected('Shortlisted')" class="text-xs font-bold px-3 py-1.5 rounded-lg text-white bg-emerald-600 hover:bg-emerald-700">Shortlisted</button>
                 <button type="button" @click="bulkMarkRoundSelected('Selected')" class="text-xs font-bold px-3 py-1.5 rounded-lg text-white bg-blue-600 hover:bg-blue-700">Selected</button>
                 <button type="button" @click="bulkMarkRoundSelected('Rejected')" class="text-xs font-bold px-3 py-1.5 rounded-lg text-white bg-red-600 hover:bg-red-700">Rejected</button>
@@ -5775,6 +5823,7 @@
                             class="result-pill text-xs font-medium rounded-lg px-2 py-1 border"
                             :class="s.Result === 'Shortlisted' ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : (s.Result === 'Selected' ? 'bg-blue-50 border-blue-300 text-blue-700' : (s.Result === 'Rejected' ? 'bg-red-50 border-red-300 text-red-600' : (s.Result === 'Absent' ? 'bg-slate-200 border-slate-400 text-slate-700' : 'bg-slate-50 border-slate-300 text-slate-500')))">
                             <option value="">Pending</option>
+                            <option value="Present">Present</option>
                             <option value="Shortlisted">Shortlisted</option>
                             <option value="Selected">Selected</option>
                             <option value="Rejected">Rejected</option>
@@ -6451,13 +6500,8 @@ function app() {
     // to/from an absolute ISO timestamp only when talking to the server
     // (see closesAtLocalToIso_ / isoToClosesAtLocal_).
     regFormClosesAtLocal: '',
-    regFormTestLink: '',
-    regFormTestStartsLocal: '',
-    regFormTestMessage: '',
-    regFormTestDefaultMessage: '',
-    regFormCopyFrom: '',
-    regFormCopying: false,
     regFormLink: '',
+    ptl: { loading: false, saving: false, busy: false, saved: false, link: '', subject: '', message: '', sendAtLocal: '', stopAtLocal: '', isActive: true, status: '', stats: null, quota: 0 },
     // Three ad-hoc "Custom Question" slots on top of the fixed field
     // list — see defaultCustomQuestions_() in Code.gs. Each slot here
     // carries `optionsText` (a plain comma-separated string bound to the
@@ -7086,7 +7130,7 @@ function app() {
     chipStudents(scope, r) {
       const status = this.chipOpen[this.chipKey(scope, r)];
       if (!status) return [];
-      const decided = ['Appeared', 'Shortlisted', 'Rejected', 'Selected'];
+      const decided = ['Present', 'Appeared', 'Shortlisted', 'Rejected', 'Selected'];
       return this.chipRows(scope, r).filter(s => {
         const res = String(s.Result || '').trim();
         if (status === 'Pending') return decided.indexOf(res) === -1 && res !== 'Absent';
@@ -10415,9 +10459,10 @@ function app() {
     // modal — recomputed from roundStudents on every render, so it updates
     // instantly as Result dropdowns are changed (no reload needed).
     roundResultCounts() {
-      const counts = { pending: 0, shortlisted: 0, selected: 0, rejected: 0, absent: 0 };
+      const counts = { pending: 0, present: 0, shortlisted: 0, selected: 0, rejected: 0, absent: 0 };
       this.roundStudents.forEach(s => {
-        if (s.Result === 'Shortlisted') counts.shortlisted++;
+        if (s.Result === 'Present') counts.present++;
+        else if (s.Result === 'Shortlisted') counts.shortlisted++;
         else if (s.Result === 'Selected') counts.selected++;
         else if (s.Result === 'Rejected') counts.rejected++;
         else if (s.Result === 'Absent') counts.absent++;
@@ -10574,7 +10619,7 @@ function app() {
 
     roundResultGroup(s) {
       const r = (s && s.Result) ? String(s.Result).trim() : '';
-      return (r === 'Shortlisted' || r === 'Selected' || r === 'Rejected' || r === 'Absent') ? r : 'Pending';
+      return (r === 'Present' || r === 'Shortlisted' || r === 'Selected' || r === 'Rejected' || r === 'Absent') ? r : 'Pending';
     },
 
     // The round's students narrowed by a Result tab AND the branch / college / search currently set on the list.
@@ -11213,18 +11258,14 @@ function app() {
       this.showRegistrationFormModal = true;
       this.regFormLoading = true;
       this.regFormLink = '';
+      this.loadPrivateTestLink();
       const company = this.detail.company.Company_Name;
 
       // The two reads are independent, so they run at the same time (they used to run one after the
       // other, which doubled the wait). The modal shows once both have answered.
-      let optRes = null, cfgRes = null, testRes = null, failed = false;
-      this.regFormCopyFrom = '';
+      let optRes = null, cfgRes = null, failed = false;
       const finish = () => {
-        if (failed || optRes === null || cfgRes === null || testRes === null) return;
-        this.regFormTestLink = (testRes.success && testRes.link) || '';
-        this.regFormTestStartsLocal = this.isoToClosesAtLocal_((testRes.success && testRes.startsAt) || '');
-        this.regFormTestMessage = (testRes.success && testRes.message) || '';
-        this.regFormTestDefaultMessage = (testRes.success && testRes.defaultMessage) || '';
+        if (failed || optRes === null || cfgRes === null) return;
         this.regFormLoading = false;
         this.regFormFieldOptions = optRes.success ? optRes.fields : [];
         if (optRes.success && optRes.courseOptions && optRes.branchOptionsByCourse) {
@@ -11274,30 +11315,6 @@ function app() {
         .withSuccessHandler(r => { cfgRes = r || { success: false }; finish(); })
         .withFailureHandler(fail('current setup'))
         .getRegistrationFormConfig(company);
-      google.script.run
-        .withSuccessHandler(r => { testRes = r || { success: false }; finish(); })
-        .withFailureHandler(() => { testRes = { success: false }; finish(); })
-        .getTestSettings(this.adminToken, company);
-    },
-
-    copyRegistrationForm() {
-      const from = this.regFormCopyFrom;
-      const company = this.detail.company.Company_Name;
-      if (!from) return;
-      if (!confirm('Copy the registration form from "' + from + '" into "' + company + '"?\n\nThis replaces the fields, questions and rules currently set up for ' + company + '.')) return;
-      this.regFormCopying = true;
-      google.script.run
-        .withSuccessHandler(res => {
-          this.regFormCopying = false;
-          if (res && res.success) {
-            this.showToast(res.message || 'Form copied');
-            this.openRegistrationFormModal();   // reload the modal with the copied setup
-          } else {
-            this.showToast((res && res.message) || 'Could not copy the form', 'error');
-          }
-        })
-        .withFailureHandler(err => { this.regFormCopying = false; this.showToast('Error: ' + err.message, 'error'); })
-        .copyRegistrationFormConfig(this.adminToken, from, company);
     },
 
     closeRegistrationFormModal() {
@@ -11313,13 +11330,7 @@ function app() {
           this.regFormSaving = false;
           if (res.success) {
             this.regFormLink = res.link;
-            google.script.run
-              .withSuccessHandler(t => {
-                if (t && t.success) this.showToast('Registration form saved — link is ready to share');
-                else this.showToast('Form saved, but the test settings were not: ' + ((t && t.message) || 'unknown error'), 'error');
-              })
-              .withFailureHandler(err => this.showToast('Form saved, but the test settings were not: ' + err.message, 'error'))
-              .saveTestSettings(this.adminToken, company, this.regFormTestLink, this.closesAtLocalToIso_(this.regFormTestStartsLocal), this.regFormTestMessage);
+            this.showToast('Registration form saved — link is ready to share');
           } else {
             this.showToast(res.message || 'Failed to save registration form', 'error');
           }
@@ -11333,6 +11344,85 @@ function app() {
           this.closesAtLocalToIso_(this.regFormClosesAtLocal),
           this.regFormCustomQuestions.map(q => ({ enabled: q.enabled, label: q.label, type: q.type, required: q.required, options: q.optionsText })),
           this.regFormEligibleCourses);
+    },
+
+    loadPrivateTestLink() {
+      const company = this.detail.company.Company_Name;
+      this.ptl = { loading: true, saving: false, busy: false, saved: false, link: '', subject: '', message: '', sendAtLocal: '', stopAtLocal: '', isActive: true, status: '', stats: null, quota: 0 };
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.success) {
+            this.ptl = { loading: false, saving: false, busy: false, saved: !!(res.found && res.link),
+              link: res.link || '', subject: res.subject || '', message: res.message || '',
+              sendAtLocal: this.isoToClosesAtLocal_(res.sendAt || ''), stopAtLocal: this.isoToClosesAtLocal_(res.stopAt || ''),
+              isActive: res.found ? res.isActive !== false : true, status: res.status || '', stats: res.stats || null, quota: res.quota || 0 };
+          } else { this.ptl.loading = false; }
+        })
+        .withFailureHandler(() => { this.ptl.loading = false; })      // optional section: stay quiet if it cannot load
+        .getTestMailPlan(company, this.adminToken);
+    },
+
+    savePrivateTestLink() {
+      const company = this.detail.company.Company_Name;
+      const link = (this.ptl.link || '').trim();
+      if (!link) { this.showToast('Paste the test link first', 'error'); return; }
+      if (!/^https?:\/\/\S+$/i.test(link)) { this.showToast('The test link must start with http:// or https://', 'error'); return; }
+      this.ptl.saving = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          this.ptl.saving = false;
+          if (res && res.success) {
+            this.showToast(res.triggerOk === false
+              ? 'Saved, but the automatic sender is not set up yet — ask the admin to run ot_setup_run once'
+              : 'Saved — the link will be e-mailed to registered students at the set time',
+              res.triggerOk === false ? 'error' : 'success');
+            this.loadPrivateTestLink();
+          } else this.showToast((res && res.message) || 'Could not save', 'error');
+        })
+        .withFailureHandler(err => {
+          this.ptl.saving = false;
+          this.showToast('Error: ' + err.message, 'error');
+        })
+        .saveTestMailPlan(company, {
+          link: link, subject: this.ptl.subject, message: this.ptl.message,
+          sendAt: this.closesAtLocalToIso_(this.ptl.sendAtLocal), stopAt: this.closesAtLocalToIso_(this.ptl.stopAtLocal),
+          isActive: this.ptl.isActive
+        }, this.adminToken);
+    },
+
+    sendPrivateTestPreview() {
+      const company = this.detail.company.Company_Name;
+      this.ptl.busy = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          this.ptl.busy = false;
+          if (res && res.success) this.showToast('Test e-mail sent to ' + res.to);
+          else this.showToast((res && res.message) || 'Could not send the test e-mail', 'error');
+        })
+        .withFailureHandler(err => { this.ptl.busy = false; this.showToast('Error: ' + err.message, 'error'); })
+        .sendTestLinkPreview(company, this.adminToken);
+    },
+
+    sendPrivateTestNow() {
+      const company = this.detail.company.Company_Name;
+      const st = this.ptl.stats || {};
+      const n = st.waiting || 0;
+      if (!confirm('Send the test link now by e-mail to ' + n + ' registered student' + (n === 1 ? '' : 's') + ' who have not received it yet?')) return;
+      this.ptl.busy = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          this.ptl.busy = false;
+          if (res && res.success) {
+            let msg = res.sent + ' e-mail' + (res.sent === 1 ? '' : 's') + ' sent';
+            if (res.failed) msg += ', ' + res.failed + ' failed';
+            if (res.noEmail) msg += ', ' + res.noEmail + ' have no e-mail address';
+            if (res.pending) msg += ' — the rest will go out automatically' + (res.quotaStopped ? ' (daily limit reached)' : '');
+            this.showToast(msg);
+            this.loadPrivateTestLink();
+          } else this.showToast((res && res.message) || 'Could not send', 'error');
+        })
+        .withFailureHandler(err => { this.ptl.busy = false; this.showToast('Error: ' + err.message, 'error'); })
+        .sendTestLinkNow(company, this.adminToken);
     },
 
     copyRegistrationFormLink() {

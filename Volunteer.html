@@ -404,6 +404,12 @@
   .student.st-absent { background: #f1f5f9; box-shadow: inset 5px 0 0 #64748b; }
   .student.st-absent .name { color: #475569; }
   .bulkBtn.absent { background: #64748b; }
+  /* Present = teal (checked in / turned up, decision not yet made) */
+  .cnt.present { background: #ccfbf1; border-color: #5eead4; }
+  .cnt.present .n { color: #0f766e; }
+  .tick.present { background: #0d9488; }
+  .student.st-present { background: #f0fdfa; box-shadow: inset 5px 0 0 #0d9488; }
+  .bulkBtn.present { background: #0d9488; }
 </style>
 <style id="polish-theme">
   /* POLISH — consistent text rendering, touch feel and keyboard focus. Delete this block to revert. */
@@ -1005,13 +1011,13 @@
   }
 
   function computeCounts() {
-    const counts = { Pending: 0, Appeared: 0, Shortlisted: 0, Rejected: 0, Selected: 0, Absent: 0 };
+    const counts = { Pending: 0, Present: 0, Appeared: 0, Shortlisted: 0, Rejected: 0, Selected: 0, Absent: 0 };
     state.students.forEach(s => {
       const r = (s.Result || '').trim();
       if (counts[r] !== undefined) counts[r]++; else counts.Pending++;
     });
     // Appeared = everyone who turned up: awaiting decision + Shortlisted/Rejected/Selected.
-    counts.Appeared += counts.Shortlisted + counts.Rejected + counts.Selected;
+    counts.Appeared += counts.Present + counts.Shortlisted + counts.Rejected + counts.Selected;
     return counts;
   }
 
@@ -1067,6 +1073,7 @@
       </div>` : ''}
       <div class="counts" id="countsRow">
         <div class="cnt pending" data-status="Pending"><div class="n">${counts.Pending}</div><div class="l">Pending</div></div>
+        <div class="cnt present" data-status="Present"><div class="n">${counts.Present}</div><div class="l">Present</div></div>
         <div class="cnt appeared" data-status="Appeared"><div class="n">${counts.Appeared}</div><div class="l">Appeared</div></div>
         <div class="cnt shortlisted" data-status="Shortlisted"><div class="n">${counts.Shortlisted}</div><div class="l">Shortlist</div></div>
         <div class="cnt rejected" data-status="Rejected"><div class="n">${counts.Rejected}</div><div class="l">Rejected</div></div>
@@ -1623,6 +1630,7 @@
   // students in; "Cancel" backs out without changing anything.
   // ---------------------------------------------------------------
   function markClass_(status) {
+    if (status === 'Present') return 'present';
     if (status === 'Appeared') return 'appeared';
     if (status === 'Shortlisted') return 'shortlist';
     if (status === 'Rejected') return 'reject';
@@ -1649,6 +1657,7 @@
           <div class="bulkCount" id="bulkCount">Tap a status below to start marking</div>
         </div>
         <div class="bulkActions">
+          <button class="bulkBtn present" id="modePresentBtn">Mark Present</button>
           <button class="bulkBtn appeared" id="modeAppearedBtn">Mark Appeared</button>
           <button class="bulkBtn shortlist" id="modeShortlistBtn">Mark Shortlisted</button>
           <button class="bulkBtn reject" id="modeRejectBtn">Mark Rejected</button>
@@ -1660,8 +1669,8 @@
     }
     const isMove = state.markMode === 'MoveGroup';
     const modeLabel = isMove ? 'Moving to group' : ('Marking ' + state.markMode);
-    const isAppeared = state.markMode === 'Appeared';
-    const confirmLabel = isMove ? 'Move Selected' : (isAppeared ? 'Confirm Appearance' : ('Confirm ' + state.markMode));
+    const isAppeared = state.markMode === 'Appeared' || state.markMode === 'Present';
+    const confirmLabel = isMove ? 'Move Selected' : (state.markMode === 'Present' ? 'Confirm Present' : (isAppeared ? 'Confirm Appearance' : ('Confirm ' + state.markMode)));
     return `
       <div>
         <div class="bulkCount" id="bulkCount">0 selected · ${escapeHtml(modeLabel)}</div>
@@ -1677,6 +1686,7 @@
 
   function wireBulkBar() {
     if (!state.markMode) {
+      document.getElementById('modePresentBtn').onclick = () => enterMarkMode('Present');
       document.getElementById('modeAppearedBtn').onclick = () => enterMarkMode('Appeared');
       document.getElementById('modeShortlistBtn').onclick = () => enterMarkMode('Shortlisted');
       document.getElementById('modeRejectBtn').onclick = () => enterMarkMode('Rejected');
@@ -1709,7 +1719,9 @@
     const a = state.current;
     const mine = isGD(a.Round_Type) ? assignedGroupNumbers_(a) : [];
     return state.students.filter(s => {
-      if (String(s.Result || '').trim()) return false;
+      const cur = String(s.Result || '').trim();
+      // Present -> Appeared is allowed; any other existing result is never swept in.
+      if (cur && !(state.markMode === 'Appeared' && cur === 'Present')) return false;
       if (!String(s.Enrollment_No || '').trim()) return false;
       if (mine.length) return s.Group_No !== '' && s.Group_No !== null && s.Group_No !== undefined && mine.indexOf(Number(s.Group_No)) !== -1;
       return true;
@@ -1718,7 +1730,7 @@
 
   function markAllPending_() {
     const cands = markAllCandidates_();
-    if (!cands.length) { toast('No pending students left to mark Appeared.'); return; }
+    if (!cands.length) { toast('No pending students left to mark ' + state.markMode + '.'); return; }
     const allSelected = cands.every(s => state.selected.has(String(s.Enrollment_No)));
     cands.forEach(s => {
       const en = String(s.Enrollment_No);
@@ -1756,6 +1768,7 @@
     if (confirmBtn) {
       confirmBtn.disabled = (n === 0);
       if (state.markMode === 'Appeared') confirmBtn.textContent = n > 0 ? 'Confirm Appearance (' + n + ')' : 'Confirm Appearance';
+      else if (state.markMode === 'Present') confirmBtn.textContent = n > 0 ? 'Confirm Present (' + n + ')' : 'Confirm Present';
     }
     const markAllBtn = document.getElementById('markAllBtn');
     if (markAllBtn) {
@@ -1787,7 +1800,9 @@
       if (prev && prev !== status && (prev === 'Shortlisted' || prev === 'Rejected' || prev === 'Selected' || prev === 'Absent')) changing[prev] = (changing[prev] || 0) + 1;
     });
     const warn = Object.keys(changing).map(k => changing[k] + ' currently ' + k).join(', ');
-    const msg = (status === 'Appeared'
+    const msg = (status === 'Present'
+      ? 'Mark ' + ids.length + ' student' + (ids.length > 1 ? 's' : '') + ' as Present?'
+      : status === 'Appeared'
       ? 'Confirm appearance of ' + ids.length + ' student' + (ids.length > 1 ? 's' : '') + '?\n\nThey will be marked Appeared.'
       : 'Mark ' + ids.length + ' student' + (ids.length > 1 ? 's' : '') + ' as ' + status + '?') +
       (warn ? '\n\n⚠ This will CHANGE the existing result of ' + warn + '.' : '');
@@ -1903,7 +1918,7 @@
       list = list.filter(s => {
         const r = (s.Result || '').trim();
         if (state.statusFilter === 'Pending') return !r;
-        if (state.statusFilter === 'Appeared') return ['Appeared', 'Shortlisted', 'Rejected', 'Selected'].indexOf(r) !== -1;
+        if (state.statusFilter === 'Appeared') return ['Present', 'Appeared', 'Shortlisted', 'Rejected', 'Selected'].indexOf(r) !== -1;
         return r === state.statusFilter;
       });
     }
@@ -1931,6 +1946,7 @@
   // quick visual cue without needing to look down at the button row.
   function statusTickHtml(s) {
     const r = (s.Result || '').trim();
+    if (r === 'Present') return '<span class="tick present" title="Present">P</span>';
     if (r === 'Appeared') return '<span class="tick appeared" title="Appeared">●</span>';
     if (r === 'Shortlisted') return '<span class="tick shortlisted" title="Shortlisted">✓</span>';
     if (r === 'Rejected') return '<span class="tick rejected" title="Rejected">✕</span>';
@@ -1952,7 +1968,7 @@
     const checked = state.selected.has(en) ? 'checked' : '';
     const showCheckbox = !!state.markMode;
     const st = String(s.Result || '').trim().toLowerCase();
-    const stCls = ['appeared', 'shortlisted', 'rejected', 'selected', 'absent'].indexOf(st) !== -1 ? ' st-' + st : '';
+    const stCls = ['present', 'appeared', 'shortlisted', 'rejected', 'selected', 'absent'].indexOf(st) !== -1 ? ' st-' + st : '';
     return `
       <div class="student${stCls}">
         ${showCheckbox

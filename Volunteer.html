@@ -415,6 +415,9 @@
   .student, .bulkBtn, .bulkSelectAll, .cnt { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .bulkBtn { white-space: nowrap; }
   .bulkBar { min-height: 64px; }
+  /* THE JUMP: the student list sits inside a .card, and .card:active shrinks it (scale .98) while a finger is
+     down - so the whole list jumped on every touch. Cards inside the board never scale. */
+  #boardBody .card, #boardBody .card:active, #boardBody .groupCard, #boardBody .groupCard:active { transform: none !important; transition: none !important; }
 </style>
 <style id="polish-theme">
   /* POLISH — consistent text rendering, touch feel and keyboard focus. Delete this block to revert. */
@@ -1694,7 +1697,6 @@
         <span class="bulkSelectAll" id="bulkSelectAllBtn">Select all visible</span>
       </div>
       <div class="bulkActions">
-        ${isAppeared ? '<button class="bulkBtn markall" id="markAllBtn">✓ Mark all</button>' : ''}
         <button class="bulkBtn ${markClass_(state.markMode)}" id="confirmMarkBtn" disabled>${escapeHtml(confirmLabel)}</button>
         <button class="bulkBtn clear" id="cancelMarkBtn">Cancel</button>
       </div>

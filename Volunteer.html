@@ -938,7 +938,7 @@
   // waited behind them. Now it skips a tick if a load or a write is still
   // in flight, or if the phone screen/tab isn't visible.
   function boardPoll_() {
-    if (document.hidden || state.boardLoading || state.pendingWrites > 0) return;
+    if (document.hidden || state.boardLoading || state.pendingWrites > 0 || state.markMode) return;
     loadBoard(false);
   }
 
@@ -975,11 +975,16 @@
           }
           return;
         }
+        const sig_ = list => (list || []).map(x => [x.Enrollment_No, x.Result, x.Group_No].join('|')).join(';');
+        const unchanged_ = !showLoading && !!document.getElementById('boardBody') && sig_(res.data) === sig_(state.students);
+        if (state.markMode && !showLoading) return;   // never repaint under someone who is ticking
         state.students = res.data || [];
         state.boardCache = state.boardCache || {};
         state.boardCache[state.current.Company_Name + '||' + state.current.Round_Name] = state.students;
         if (showLoading || !document.getElementById('boardBody')) {
           renderBoard();
+        } else if (unchanged_) {
+          /* nothing changed - leave the list alone */
         } else {
           refreshBoardDataOnly();
         }
@@ -1039,9 +1044,12 @@
   // which was what made it hard to work near the bottom of a long list.
   function refreshBoardDataOnly() {
     const scrollY = window.scrollY;
+    const bb = document.getElementById('boardBody');
+    if (bb) bb.style.minHeight = bb.offsetHeight + 'px';
     updateCounts();
     renderBoardBody();
     window.scrollTo(0, scrollY);
+    if (bb) setTimeout(() => { bb.style.minHeight = ''; }, 0);
   }
 
   function renderBoard() {
@@ -1662,6 +1670,7 @@
           <button class="bulkBtn shortlist" id="modeShortlistBtn">Mark Shortlisted</button>
           <button class="bulkBtn reject" id="modeRejectBtn">Mark Rejected</button>
           <button class="bulkBtn absent" id="modeAbsentBtn">Mark Absent</button>
+          <button class="bulkBtn clear" id="modePendingBtn">Reset to Pending</button>
           ${isFinal(a) ? '<button class="bulkBtn select" id="modeSelectBtn">Mark Selected</button>' : ''}
           ${isGD(a.Round_Type) ? '<button class="bulkBtn move" id="modeMoveBtn">Move to Group</button>' : ''}
         </div>
@@ -1670,7 +1679,7 @@
     const isMove = state.markMode === 'MoveGroup';
     const modeLabel = isMove ? 'Moving to group' : ('Marking ' + state.markMode);
     const isAppeared = state.markMode === 'Appeared' || state.markMode === 'Present';
-    const confirmLabel = isMove ? 'Move Selected' : (state.markMode === 'Present' ? 'Confirm Present' : (isAppeared ? 'Confirm Appearance' : ('Confirm ' + state.markMode)));
+    const confirmLabel = isMove ? 'Move Selected' : (state.markMode === 'Pending' ? 'Reset to Pending' : state.markMode === 'Present' ? 'Confirm Present' : (isAppeared ? 'Confirm Appearance' : ('Confirm ' + state.markMode)));
     return `
       <div>
         <div class="bulkCount" id="bulkCount">0 selected · ${escapeHtml(modeLabel)}</div>
@@ -1691,6 +1700,7 @@
       document.getElementById('modeShortlistBtn').onclick = () => enterMarkMode('Shortlisted');
       document.getElementById('modeRejectBtn').onclick = () => enterMarkMode('Rejected');
       document.getElementById('modeAbsentBtn').onclick = () => enterMarkMode('Absent');
+      document.getElementById('modePendingBtn').onclick = () => enterMarkMode('Pending');
       const modeSelectBtn = document.getElementById('modeSelectBtn');
       if (modeSelectBtn) modeSelectBtn.onclick = () => enterMarkMode('Selected');
       const modeMoveBtn = document.getElementById('modeMoveBtn');
@@ -1800,7 +1810,9 @@
       if (prev && prev !== status && (prev === 'Shortlisted' || prev === 'Rejected' || prev === 'Selected' || prev === 'Absent')) changing[prev] = (changing[prev] || 0) + 1;
     });
     const warn = Object.keys(changing).map(k => changing[k] + ' currently ' + k).join(', ');
-    const msg = (status === 'Present'
+    const msg = (status === 'Pending'
+      ? 'Reset ' + ids.length + ' student' + (ids.length > 1 ? 's' : '') + ' to Pending (no result)?'
+      : status === 'Present'
       ? 'Mark ' + ids.length + ' student' + (ids.length > 1 ? 's' : '') + ' as Present?'
       : status === 'Appeared'
       ? 'Confirm appearance of ' + ids.length + ' student' + (ids.length > 1 ? 's' : '') + '?\n\nThey will be marked Appeared.'
@@ -1812,7 +1824,7 @@
     const before = {};
     ids.forEach(en => {
       const s = state.students.find(x => String(x.Enrollment_No) === String(en));
-      if (s) { before[en] = s.Result; s.Result = status; }
+      if (s) { before[en] = s.Result; s.Result = (status === 'Pending' ? '' : status); }
     });
     state.pendingWrites++;
     exitMarkMode();
@@ -1828,12 +1840,12 @@
       .withSuccessHandler(res => {
         state.pendingWrites--;
         if (!res.success) { undoLocal(); toast(res.message || 'Could not update.'); return; }
-        toast(status === 'Shortlisted'
+        toast(status === 'Pending' ? ids.length + ' reset to Pending.' : status === 'Shortlisted'
           ? ids.length + ' shortlisted — carried into the next round automatically.'
           : ids.length + ' marked ' + status + '.');
       })
       .withFailureHandler(err => { state.pendingWrites--; undoLocal(); toast('Error: ' + err.message); })
-      .bulkSetRoundStatus(a.Company_Name, a.Round_Name, ids, status, null, a.Volunteer_Name, a.Volunteer_Mobile);
+      .bulkSetRoundStatus(a.Company_Name, a.Round_Name, ids, status === 'Pending' ? '' : status, null, a.Volunteer_Name, a.Volunteer_Mobile);
   }
 
   // Moves every ticked student into one target group. There's no bulk
@@ -1988,6 +2000,19 @@
   }
 
   function wireCheckboxes(scopeEl) {
+    // Tapping anywhere on a row (name included) toggles its tick box.
+    scopeEl.querySelectorAll('.student').forEach(row => {
+      const cb = row.querySelector('.rowCheck');
+      if (!cb) return;
+      row.style.cursor = 'pointer';
+      row.onclick = e => {
+        if (e.target === cb) return;
+        cb.checked = !cb.checked;
+        const en = cb.dataset.en;
+        if (cb.checked) state.selected.add(en); else state.selected.delete(en);
+        updateBulkBar();
+      };
+    });
     scopeEl.querySelectorAll('.rowCheck').forEach(cb => {
       cb.onchange = () => {
         const en = cb.dataset.en;

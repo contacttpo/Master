@@ -410,6 +410,11 @@
   .tick.present { background: #0d9488; }
   .student.st-present { background: #f0fdfa; box-shadow: inset 5px 0 0 #0d9488; }
   .bulkBtn.present { background: #0d9488; }
+  /* Anti-jump: stop the browser re-anchoring the scroll when the bar/list changes size */
+  html, body, #boardBody { overflow-anchor: none; }
+  .student, .bulkBtn, .bulkSelectAll, .cnt { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .bulkBtn { white-space: nowrap; }
+  .bulkBar { min-height: 64px; }
 </style>
 <style id="polish-theme">
   /* POLISH — consistent text rendering, touch feel and keyboard focus. Delete this block to revert. */
@@ -937,7 +942,10 @@
   // spreadsheet) requests piled up in Apps Script's queue and every click
   // waited behind them. Now it skips a tick if a load or a write is still
   // in flight, or if the phone screen/tab isn't visible.
+  let lastTouch_ = 0;
+  ['touchstart', 'pointerdown', 'scroll'].forEach(ev => window.addEventListener(ev, () => { lastTouch_ = Date.now(); }, { passive: true }));
   function boardPoll_() {
+    if (Date.now() - lastTouch_ < 5000) return;   // person is touching / scrolling - try again next tick
     if (document.hidden || state.boardLoading || state.pendingWrites > 0 || state.markMode) return;
     loadBoard(false);
   }
@@ -1749,20 +1757,34 @@
     renderBoardBody();   // shows the ticks and refreshes the counter
   }
 
+  // Re-draws the bar + list but keeps whatever the person was looking at in the same spot on screen.
+  function keepInPlace_(fn) {
+    const bb = document.getElementById('boardBody');
+    const top0 = bb ? bb.getBoundingClientRect().top : 0;
+    const y0 = window.scrollY;
+    fn();
+    const bb2 = document.getElementById('boardBody');
+    if (bb2) window.scrollTo(0, y0 + (bb2.getBoundingClientRect().top - top0));
+  }
+
   function enterMarkMode(status) {
     state.markMode = status;
     state.selected.clear();
-    document.getElementById('bulkBar').innerHTML = renderBulkBarHtml();
-    wireBulkBar();
-    renderBoardBody(); // reveals checkboxes on Pending students only
+    keepInPlace_(() => {
+      document.getElementById('bulkBar').innerHTML = renderBulkBarHtml();
+      wireBulkBar();
+      renderBoardBody(); // reveals checkboxes
+    });
   }
 
   function exitMarkMode() {
     state.markMode = null;
     state.selected.clear();
-    document.getElementById('bulkBar').innerHTML = renderBulkBarHtml();
-    wireBulkBar();
-    renderBoardBody();
+    keepInPlace_(() => {
+      document.getElementById('bulkBar').innerHTML = renderBulkBarHtml();
+      wireBulkBar();
+      renderBoardBody();
+    });
   }
 
   function updateBulkBar() {
@@ -1777,21 +1799,21 @@
     const confirmBtn = document.getElementById('confirmMarkBtn');
     if (confirmBtn) {
       confirmBtn.disabled = (n === 0);
-      if (state.markMode === 'Appeared') confirmBtn.textContent = n > 0 ? 'Confirm Appearance (' + n + ')' : 'Confirm Appearance';
-      else if (state.markMode === 'Present') confirmBtn.textContent = n > 0 ? 'Confirm Present (' + n + ')' : 'Confirm Present';
+      /* label stays fixed (the count is shown on the left) so the bar never resizes while ticking */
     }
     const markAllBtn = document.getElementById('markAllBtn');
     if (markAllBtn) {
       const cands = markAllCandidates_();
       const allSelected = cands.length > 0 && cands.every(s => state.selected.has(String(s.Enrollment_No)));
-      markAllBtn.textContent = allSelected ? 'Clear all' : '✓ Mark all (' + cands.length + ')';
+      markAllBtn.textContent = '✓ Mark all';
+      markAllBtn.title = allSelected ? 'Tap to clear all' : cands.length + ' students';
       markAllBtn.disabled = cands.length === 0;
     }
     const selectAllBtn = document.getElementById('bulkSelectAllBtn');
     if (selectAllBtn) {
       const boxes = document.querySelectorAll('.rowCheck');
       const allChecked = boxes.length > 0 && Array.from(boxes).every(cb => cb.checked);
-      selectAllBtn.textContent = allChecked ? 'Deselect all visible' : 'Select all visible';
+      selectAllBtn.textContent = 'Select / deselect all visible';
     }
   }
 

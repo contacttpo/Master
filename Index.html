@@ -2280,39 +2280,6 @@
         <template x-if="manageDriveCompany && detail.company">
           <div class="space-y-3">
 
-<!-- Drive checklist (auto-ticked from the data) -->
-<div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 mb-0" x-data="{ open: false }" x-show="detail.company" x-cloak>
-  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer" @click="open = !open">
-    <div style="min-width:0">
-      <div class="font-semibold text-slate-800" style="font-size:15px">Drive checklist</div>
-      <div class="text-slate-500" style="font-size:12px" x-text="checklistProgress().done + ' of ' + checklistProgress().total + ' steps done'"></div>
-    </div>
-    <div style="display:flex;align-items:center;gap:10px;flex:0 0 auto">
-      <div style="width:90px;height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden"><div :style="'height:100%;border-radius:99px;background:' + (checklistProgress().pct === 100 ? '#16a34a' : '#4f46e5') + ';width:' + checklistProgress().pct + '%'"></div></div>
-      <span class="text-slate-500" style="font-size:12px;font-weight:700" x-text="checklistProgress().pct + '%'"></span>
-      <span class="text-slate-400" style="font-size:12px" x-text="open ? '▲' : '▼'"></span>
-    </div>
-  </div>
-  <div style="margin-top:10px">
-    <template x-for="(s, i) in checklistSteps().filter(x => open || !x.done).slice(0, open ? 100 : 4)" :key="s.group + '|' + s.label">
-      <div style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid #f1f5f9">
-        <span :style="'flex:0 0 auto;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;margin-top:1px;' + (s.done ? 'background:#16a34a;color:#fff' : 'background:#fff;color:#94a3b8;border:2px solid #cbd5e1')" x-text="s.done ? '✓' : ''"></span>
-        <div style="min-width:0;flex:1">
-          <div class="text-slate-800" style="font-size:13.5px;font-weight:600">
-            <span x-text="s.label"></span>
-            <span class="text-slate-400" style="font-weight:500" x-text="' · ' + s.group"></span>
-            <span x-show="s.optional" class="text-slate-400" style="font-weight:500">(optional)</span>
-          </div>
-          <div class="text-slate-500" style="font-size:12px" x-text="s.info"></div>
-          <div x-show="!s.done" class="text-indigo-600" style="font-size:12px" x-text="'→ ' + s.hint"></div>
-        </div>
-      </div>
-    </template>
-    <p x-show="!open && checklistSteps().filter(x => !x.done).length > 4" class="text-slate-400" style="font-size:12px;margin-top:6px" x-text="'+ ' + (checklistSteps().filter(x => !x.done).length - 4) + ' more — tap to see all'"></p>
-    <p x-show="!open && !checklistSteps().filter(x => !x.done).length" class="text-emerald-600" style="font-size:13px;font-weight:600">All steps complete 🎉</p>
-  </div>
-</div>
-
             <!-- Stage 0: Attendance -->
             <div class="border border-slate-200 border-l-4 border-l-sky-400 rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 flex-wrap">
               <div>
@@ -3618,39 +3585,6 @@
               </div>
             </div>
           </div>
-
-<!-- Drive checklist (auto-ticked from the data) -->
-<div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 mb-6" x-data="{ open: false }" x-show="detail.company" x-cloak>
-  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer" @click="open = !open">
-    <div style="min-width:0">
-      <div class="font-semibold text-slate-800" style="font-size:15px">Drive checklist</div>
-      <div class="text-slate-500" style="font-size:12px" x-text="checklistProgress().done + ' of ' + checklistProgress().total + ' steps done'"></div>
-    </div>
-    <div style="display:flex;align-items:center;gap:10px;flex:0 0 auto">
-      <div style="width:90px;height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden"><div :style="'height:100%;border-radius:99px;background:' + (checklistProgress().pct === 100 ? '#16a34a' : '#4f46e5') + ';width:' + checklistProgress().pct + '%'"></div></div>
-      <span class="text-slate-500" style="font-size:12px;font-weight:700" x-text="checklistProgress().pct + '%'"></span>
-      <span class="text-slate-400" style="font-size:12px" x-text="open ? '▲' : '▼'"></span>
-    </div>
-  </div>
-  <div style="margin-top:10px">
-    <template x-for="(s, i) in checklistSteps().filter(x => open || !x.done).slice(0, open ? 100 : 4)" :key="s.group + '|' + s.label">
-      <div style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid #f1f5f9">
-        <span :style="'flex:0 0 auto;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;margin-top:1px;' + (s.done ? 'background:#16a34a;color:#fff' : 'background:#fff;color:#94a3b8;border:2px solid #cbd5e1')" x-text="s.done ? '✓' : ''"></span>
-        <div style="min-width:0;flex:1">
-          <div class="text-slate-800" style="font-size:13.5px;font-weight:600">
-            <span x-text="s.label"></span>
-            <span class="text-slate-400" style="font-weight:500" x-text="' · ' + s.group"></span>
-            <span x-show="s.optional" class="text-slate-400" style="font-weight:500">(optional)</span>
-          </div>
-          <div class="text-slate-500" style="font-size:12px" x-text="s.info"></div>
-          <div x-show="!s.done" class="text-indigo-600" style="font-size:12px" x-text="'→ ' + s.hint"></div>
-        </div>
-      </div>
-    </template>
-    <p x-show="!open && checklistSteps().filter(x => !x.done).length > 4" class="text-slate-400" style="font-size:12px;margin-top:6px" x-text="'+ ' + (checklistSteps().filter(x => !x.done).length - 4) + ' more — tap to see all'"></p>
-    <p x-show="!open && !checklistSteps().filter(x => !x.done).length" class="text-emerald-600" style="font-size:13px;font-weight:600">All steps complete 🎉</p>
-  </div>
-</div>
 
           <!-- HR Contacts (from the CRM) -->
           <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-6 mb-6" x-show="hrContactsLoading || hrContacts.length || hrContactsError" x-cloak>
@@ -8891,57 +8825,6 @@ function app() {
       return Object.keys(counts)
         .map(branch => ({ branch, count: counts[branch], percent: Math.round((counts[branch] / total) * 100) }))
         .sort((a, b) => b.count - a.count);
-    },
-
-    // ---------- Drive checklist ----------
-    // Worked out entirely from `detail` (already loaded for Company Details AND Manage Drive), so it is
-    // always in sync and costs no extra server call. Every step is ticked automatically from real data.
-    checklistSteps() {
-      const d = this.detail || {}, c = d.company;
-      if (!c) return [];
-      const rounds = d.rounds || [], f = d.funnel || {};
-      const has = v => String(v == null ? '' : v).trim() !== '';
-      let team = [];
-      try { const t = JSON.parse(c.Team_Members_JSON || '[]'); team = Array.isArray(t) ? t : []; } catch (e) { team = []; }
-      const steps = [];
-      const add = (group, label, done, info, hint, optional) =>
-        steps.push({ group: group, label: label, done: !!done, info: info || '', hint: hint || '', optional: !!optional });
-
-      const need = [['Date', 'date'], ['Package', 'package'], ['Eligible_Branches', 'branches'], ['Criteria', 'criteria'], ['POC_Name', 'POC name'], ['POC_Contact', 'POC contact']];
-      const missing = need.filter(n => !has(c[n[0]])).map(n => n[1]);
-      add('Setup', 'Drive details filled in', !missing.length, missing.length ? 'Missing: ' + missing.join(', ') : 'Complete', 'Use Edit on Company Details');
-      add('Setup', 'Job description (JD) uploaded', has(c.JD_File_URL), has(c.JD_File_URL) ? 'Uploaded' : 'Not uploaded', 'Edit, then attach the JD');
-      add('Setup', 'Initial mail saved', has(c.Initial_Mail_URL), has(c.Initial_Mail_URL) ? 'Saved' : 'Not saved', 'Edit, then attach the mail');
-      add('Setup', 'Team who visited added', team.length > 0, team.length ? team.length + ' added' : 'None added', 'Use Edit to add team members');
-      add('Setup', 'Company student list uploaded', has(c.Company_List_URL), has(c.Company_List_URL) ? 'Uploaded' : 'Not uploaded', 'Edit, then attach the list', true);
-
-      add('Registration', 'Students registered', (f.registered || 0) > 0, (f.registered || 0) + ' registered', 'Share the registration link');
-      add('Registration', 'Attendance taken', (f.appeared || 0) > 0, (f.appeared || 0) + ' present', 'Open an attendance session');
-      add('Rounds', 'Rounds added', rounds.length > 0, rounds.length + (rounds.length === 1 ? ' round' : ' rounds'), 'Add rounds from Company Details');
-
-      rounds.forEach(r => {
-        const pending = Number(r.Students_Pending) || 0, appeared = Number(r.Students_Appeared) || 0, absent = Number(r.Students_Absent) || 0;
-        const total = pending + appeared + absent;
-        const decided = (Number(r.Students_Shortlisted) || 0) + (Number(r.Students_Rejected) || 0) + (Number(r.Students_Selected) || 0);
-        const awaiting = Math.max(0, (Number(r.Students_AppearedNow) || 0) - decided);
-        const nm = r.Round_Name || 'Round';
-        add(nm, 'Everyone marked (present / absent)', total > 0 && pending === 0,
-          total ? (total - pending) + ' of ' + total + ' marked' : 'No students in this round yet', 'Volunteers mark in the Volunteer portal');
-        add(nm, 'Decisions made (shortlist / reject)', total > 0 && pending === 0 && awaiting === 0 && decided > 0,
-          decided + ' decided' + (awaiting ? ', ' + awaiting + ' awaiting' : ''), 'Use Manage Drive to shortlist or reject');
-      });
-
-      add('Closing', 'Selected students added', (d.students || []).length > 0, (d.students || []).length + ' selected', 'Add the final selected students');
-      add('Closing', 'Final summary written', has(c.Final_Summary), has(c.Final_Summary) ? 'Written' : 'Not written', 'Edit, then add the final summary');
-      add('Closing', 'Final mail saved', has(c.Final_Mail_URL), has(c.Final_Mail_URL) ? 'Saved' : 'Not saved', 'Edit, then attach the final mail');
-      add('Closing', 'Process photos added', (c.Process_Photos || []).length > 0, (c.Process_Photos || []).length + ' photos', 'Edit, then add photos', true);
-      add('Closing', 'Drive marked Completed', String(c.Status || '') === 'Completed', c.Status || 'In progress', 'Mark the company Completed when done');
-      return steps;
-    },
-    checklistProgress() {
-      const req = this.checklistSteps().filter(s => !s.optional);
-      const done = req.filter(s => s.done).length;
-      return { done: done, total: req.length, pct: req.length ? Math.round(done * 100 / req.length) : 0 };
     },
 
     // Registered -> Appeared -> Shortlisted -> Selected, each stage's bar

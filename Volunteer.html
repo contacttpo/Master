@@ -1839,7 +1839,7 @@
 
   function scanHandleText_(text) {
     const t = normId_(text);
-    if (!t) return;
+    if (t.length < 4) return;          // a stray / half-read code - ignore quietly instead of showing an error
     const now = Date.now();
     if (scanAtt_) {
       if (scanLast_.t === t && now - scanLast_.at < 6000) return;   // same QR still in view / just sent
@@ -1909,7 +1909,7 @@
       if ('BarcodeDetector' in window) {
         try {
           const fm = await BarcodeDetector.getSupportedFormats();
-          const want = ['qr_code', 'code_128', 'code_39', 'ean_13', 'itf', 'codabar'].filter(f => fm.indexOf(f) !== -1);
+          const want = (scanAtt_ ? ['qr_code'] : ['qr_code', 'code_128', 'code_39', 'ean_13', 'itf', 'codabar']).filter(f => fm.indexOf(f) !== -1);
           if (want.length) { scanDetector_ = new BarcodeDetector({ formats: want }); useNative = true; }
         } catch (e) {}
       }

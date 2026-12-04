@@ -776,6 +776,17 @@
           row.appendChild(btn);
           openAttendance(a, s.Session_ID, btn);
         });
+        // Scan right here (no kiosk needed): scan a student's registration QR to mark them Present.
+        sessions.forEach(s => {
+          if (s.Registration_Mode === 'spot') return;
+          const sb = document.createElement('button');
+          sb.type = 'button';
+          sb.className = 'sessBtn scanSess';
+          sb.style.cssText = 'display:block;width:100%;margin-top:8px;background:#0d9488;color:#fff;border:none;';
+          sb.textContent = '📷 Scan student QR to mark Present' + (modeCounts[s.Registration_Mode] > 1 ? ' — ' + s.Session_Name : '');
+          sb.onclick = () => openScanner_({ sessionId: s.Session_ID, company: a.Company_Name, count: 0 });
+          attCard.appendChild(sb);
+        });
         body.appendChild(attCard);
       });
 
@@ -1755,6 +1766,7 @@
   }
 
   // ===== Camera scan: scan a student's ID / QR to tick them in the current marking mode =====
+  let scanAtt_ = null;   // set while scanning for ATTENDANCE (not a round): { sessionId, company, count }
   let scanStream_ = null, scanRaf_ = null, scanDetector_ = null, scanLast_ = { t: '', at: 0 }, jsQRLoading_ = null;
   const scanEl_ = document.createElement('div');
   scanEl_.id = 'scanOv';
@@ -1794,10 +1806,47 @@
     return true;
   }
 
+  // Attendance: send the scanned text / typed digits to the server, which finds the registered student and marks Present.
+  function attSend_(text, how) {
+    const att = scanAtt_; if (!att) return;
+    sInfo_('Checking…', 'busy');
+    google.script.run
+      .withSuccessHandler(res => {
+        const pick = document.getElementById('sPick'); pick.innerHTML = '';
+        if (res && res.success) {
+          if (res.alreadyPresent) {
+            sInfo_(res.studentName + ' was already Present' + (res.previousCheckInTime ? ' (' + res.previousCheckInTime + ')' : ''), 'warn'); beep_(false);
+          } else {
+            att.count++;
+            sInfo_('✓ ' + res.studentName + ' marked Present  (' + att.count + ' this session)', 'ok'); beep_(true);
+          }
+          document.getElementById('sLast').value = '';
+        } else if (res && res.ambiguous) {
+          sInfo_(res.message, 'warn');
+          (res.matches || []).forEach(m => {
+            const b = document.createElement('button'); b.type = 'button';
+            b.textContent = (m.name || '') + ' · ' + m.enrollment;
+            b.onclick = () => attSend_(m.enrollment, 'exact');
+            pick.appendChild(b);
+          });
+        } else {
+          sInfo_((res && res.message) || 'Could not mark this student.', 'bad'); beep_(false);
+        }
+      })
+      .withFailureHandler(err => { sInfo_('Error: ' + (err && err.message ? err.message : 'network problem') + ' — scan again.', 'bad'); beep_(false); })
+      .volunteerCheckInStudent(att.sessionId, state.mobile, text, how);
+  }
+
   function scanHandleText_(text) {
     const t = normId_(text);
     if (!t) return;
     const now = Date.now();
+    if (scanAtt_) {
+      if (scanLast_.t === t && now - scanLast_.at < 6000) return;   // same QR still in view / just sent
+      scanLast_ = { t: t, at: now };
+      attSend_(text, 'scan');
+      return;
+    }
     if (scanLast_.t === t && now - scanLast_.at < 2500) return;     // same code still in view
     scanLast_ = { t: t, at: now };
     let best = null;
@@ -1810,6 +1859,12 @@
   }
 
   function scanFindLast_() {
+    if (scanAtt_) {
+      const raw = document.getElementById('sLast').value.trim();
+      if (normId_(raw).length < 3) { sInfo_('Type at least 3 characters of the enrollment number.', 'warn'); return; }
+      attSend_(raw, 'last');
+      return;
+    }
     const q = normId_(document.getElementById('sLast').value);
     const pick = document.getElementById('sPick'); pick.innerHTML = '';
     if (q.length < 3) { sInfo_('Type at least 3 characters of the enrollment number.', 'warn'); return; }
@@ -1837,8 +1892,10 @@
     return jsQRLoading_;
   }
 
-  async function openScanner_() {
-    document.getElementById('sTitle').textContent = 'Scanning · ' + (state.markMode === 'Pending' ? 'Reset to Pending' : state.markMode);
+  async function openScanner_(att) {
+    scanAtt_ = att || null;
+    document.getElementById('sTitle').textContent = scanAtt_ ? ('Attendance · ' + scanAtt_.company)
+      : 'Scanning · ' + (state.markMode === 'Pending' ? 'Reset to Pending' : state.markMode);
     document.getElementById('sPick').innerHTML = '';
     sInfo_("Point the camera at the student's ID or QR code.", '');
     scanEl_.classList.add('show');
@@ -1891,7 +1948,9 @@
     if (scanRaf_) cancelAnimationFrame(scanRaf_); scanRaf_ = null;
     if (scanStream_) { scanStream_.getTracks().forEach(t => t.stop()); scanStream_ = null; }
     const v = document.getElementById('sVideo'); if (v) v.srcObject = null;
-    updateBulkBar();
+    const wasAtt = !!scanAtt_;
+    scanAtt_ = null;
+    if (!wasAtt) updateBulkBar();
   }
   document.getElementById('sDone').onclick = closeScanner_;
   document.getElementById('sFind').onclick = scanFindLast_;

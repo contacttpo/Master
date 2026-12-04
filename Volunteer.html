@@ -477,6 +477,23 @@
     font-size: 13.5px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.3); max-width: 92vw; }
   #undoBar.show { display: flex; }
   #undoBar button { background: #fbbf24; color: #1e293b; border: none; border-radius: 8px; padding: 6px 12px; font-weight: 800; font-size: 13px; }
+
+  .bulkBtn.scan { background: #0f172a; }
+  #scanOv { position: fixed; inset: 0; z-index: 80; background: #020617; color: #fff; display: none; flex-direction: column; }
+  #scanOv.show { display: flex; }
+  #scanOv .sTop { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; gap: 10px; }
+  #scanOv .sTitle { font-weight: 800; font-size: 15px; }
+  #scanOv .sDone { background: #22c55e; color: #052e16; border: none; border-radius: 9px; padding: 8px 16px; font-weight: 800; font-size: 14px; }
+  #scanOv .sVid { position: relative; flex: 1; min-height: 0; background: #000; }
+  #scanOv video { width: 100%; height: 100%; object-fit: cover; }
+  #scanOv .sFrame { position: absolute; inset: 18% 12%; border: 3px solid rgba(255,255,255,.85); border-radius: 18px; pointer-events: none; }
+  #scanOv .sInfo { padding: 10px 14px 6px; font-size: 14px; min-height: 44px; }
+  #scanOv .sInfo.ok { color: #86efac; } #scanOv .sInfo.warn { color: #fcd34d; } #scanOv .sInfo.bad { color: #fca5a5; }
+  #scanOv .sManual { display: flex; gap: 8px; padding: 4px 14px 14px; }
+  #scanOv .sManual input { flex: 1; border-radius: 9px; border: 1px solid #334155; background: #0f172a; color: #fff; padding: 9px 12px; font-size: 15px; }
+  #scanOv .sManual button { background: #334155; color: #fff; border: none; border-radius: 9px; padding: 9px 14px; font-weight: 700; }
+  #scanOv .sPick { padding: 0 14px 10px; display: flex; flex-direction: column; gap: 6px; max-height: 28vh; overflow: auto; }
+  #scanOv .sPick button { text-align: left; background: #1e293b; color: #fff; border: 1px solid #334155; border-radius: 9px; padding: 9px 12px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -1709,6 +1726,7 @@
           <div class="bulkCount" id="bulkCount">Tap a status below to start marking</div>
         </div>
         <div class="bulkActions">
+          <button class="bulkBtn scan" id="scanBtnIdle">📷 Scan</button>
           <button class="bulkBtn present" id="modePresentBtn">Mark Present</button>
           <button class="bulkBtn appeared" id="modeAppearedBtn">Mark Appeared</button>
           <button class="bulkBtn shortlist" id="modeShortlistBtn">Mark Shortlisted</button>
@@ -1729,14 +1747,161 @@
         <span class="bulkSelectAll" id="bulkSelectAllBtn">Select all visible</span>
       </div>
       <div class="bulkActions">
+        ${state.markMode === 'MoveGroup' ? '' : '<button class="bulkBtn scan" id="scanBtnMode">📷 Scan</button>'}
         <button class="bulkBtn ${markClass_(state.markMode)}" id="confirmMarkBtn" disabled>${escapeHtml(confirmLabel)}</button>
         <button class="bulkBtn clear" id="cancelMarkBtn">Cancel</button>
       </div>
     `;
   }
 
+  // ===== Camera scan: scan a student's ID / QR to tick them in the current marking mode =====
+  let scanStream_ = null, scanRaf_ = null, scanDetector_ = null, scanLast_ = { t: '', at: 0 }, jsQRLoading_ = null;
+  const scanEl_ = document.createElement('div');
+  scanEl_.id = 'scanOv';
+  scanEl_.innerHTML = '<div class="sTop"><div class="sTitle" id="sTitle">Scan</div><button class="sDone" id="sDone" type="button">Done</button></div>' +
+    '<div class="sVid"><video id="sVideo" playsinline muted></video><div class="sFrame"></div></div>' +
+    '<div class="sInfo" id="sInfo"></div>' +
+    '<div class="sPick" id="sPick"></div>' +
+    '<div class="sManual"><input id="sLast" inputmode="numeric" placeholder="Or type last 4 digits" maxlength="12"><button id="sFind" type="button">Find</button></div>';
+  document.body.appendChild(scanEl_);
+
+  function normId_(x) { return String(x == null ? '' : x).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function sInfo_(msg, cls) { const el = document.getElementById('sInfo'); el.textContent = msg; el.className = 'sInfo ' + (cls || ''); }
+  function beep_(ok) {
+    try { if (navigator.vibrate) navigator.vibrate(ok ? 40 : [60, 40, 60]); } catch (e) {}
+    try {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      const ctx = new C(), o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = ok ? 880 : 300; g.gain.value = 0.08; o.connect(g); g.connect(ctx.destination);
+      o.start(); setTimeout(() => { o.stop(); ctx.close(); }, ok ? 90 : 220);
+    } catch (e) {}
+  }
+  function scanTarget_() { return state.markMode === 'Pending' ? '' : state.markMode; }
+
+  // Tick one student in the current marking mode. Returns true when newly ticked.
+  function scanTick_(stu) {
+    const en = String(stu.Enrollment_No), name = stu.Student_Name || en;
+    const cur = String(stu.Result || '').trim();
+    if (state.selected.has(en)) { sInfo_('Already ticked: ' + name, 'warn'); beep_(false); return false; }
+    if (cur === scanTarget_() && (cur !== '' || state.markMode === 'Pending')) {
+      sInfo_(name + ' is already ' + (cur || 'Pending'), 'warn'); beep_(false); return false;
+    }
+    state.selected.add(en);
+    const cb = document.querySelector('.rowCheck[data-en="' + (window.CSS && CSS.escape ? CSS.escape(en) : en) + '"]');
+    if (cb) cb.checked = true;
+    updateBulkBar();
+    sInfo_('✓ ' + name + '  (' + state.selected.size + ' ticked)', 'ok'); beep_(true);
+    return true;
+  }
+
+  function scanHandleText_(text) {
+    const t = normId_(text);
+    if (!t) return;
+    const now = Date.now();
+    if (scanLast_.t === t && now - scanLast_.at < 2500) return;     // same code still in view
+    scanLast_ = { t: t, at: now };
+    let best = null;
+    (state.students || []).forEach(x => {
+      const e = normId_(x.Enrollment_No);
+      if (e.length >= 4 && (t === e || t.indexOf(e) !== -1) && (!best || e.length > normId_(best.Enrollment_No).length)) best = x;
+    });
+    if (!best) { sInfo_('Not in this round: ' + String(text).slice(0, 40), 'bad'); beep_(false); return; }
+    scanTick_(best);
+  }
+
+  function scanFindLast_() {
+    const q = normId_(document.getElementById('sLast').value);
+    const pick = document.getElementById('sPick'); pick.innerHTML = '';
+    if (q.length < 3) { sInfo_('Type at least 3 characters of the enrollment number.', 'warn'); return; }
+    const m = (state.students || []).filter(x => normId_(x.Enrollment_No).endsWith(q));
+    if (!m.length) { sInfo_('No student ends with ' + q + ' in this round.', 'bad'); beep_(false); return; }
+    if (m.length === 1) { scanTick_(m[0]); document.getElementById('sLast').value = ''; return; }
+    sInfo_(m.length + ' matches — tap the right one:', 'warn');
+    m.slice(0, 8).forEach(x => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.textContent = (x.Student_Name || '') + ' · ' + x.Enrollment_No;
+      b.onclick = () => { scanTick_(x); pick.innerHTML = ''; document.getElementById('sLast').value = ''; };
+      pick.appendChild(b);
+    });
+  }
+
+  function loadJsQR_() {
+    if (window.jsQR) return Promise.resolve();
+    if (jsQRLoading_) return jsQRLoading_;
+    jsQRLoading_ = new Promise((res, rej) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js';
+      sc.onload = res; sc.onerror = () => rej(new Error('Scanner library failed to load'));
+      document.head.appendChild(sc);
+    });
+    return jsQRLoading_;
+  }
+
+  async function openScanner_() {
+    document.getElementById('sTitle').textContent = 'Scanning · ' + (state.markMode === 'Pending' ? 'Reset to Pending' : state.markMode);
+    document.getElementById('sPick').innerHTML = '';
+    sInfo_("Point the camera at the student's ID or QR code.", '');
+    scanEl_.classList.add('show');
+    scanLast_ = { t: '', at: 0 };
+    const video = document.getElementById('sVideo');
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Camera not available on this page (needs https)');
+      scanStream_ = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      video.srcObject = scanStream_; await video.play();
+      let useNative = false;
+      if ('BarcodeDetector' in window) {
+        try {
+          const fm = await BarcodeDetector.getSupportedFormats();
+          const want = ['qr_code', 'code_128', 'code_39', 'ean_13', 'itf', 'codabar'].filter(f => fm.indexOf(f) !== -1);
+          if (want.length) { scanDetector_ = new BarcodeDetector({ formats: want }); useNative = true; }
+        } catch (e) {}
+      }
+      if (!useNative) await loadJsQR_();
+      const canvas = document.createElement('canvas'), cx = canvas.getContext('2d', { willReadFrequently: true });
+      let busy = false, lastRun = 0;
+      const tick = async (ts) => {
+        if (!scanStream_) return;
+        scanRaf_ = requestAnimationFrame(tick);
+        if (busy || ts - lastRun < 140 || video.readyState < 2) return;
+        busy = true; lastRun = ts;
+        try {
+          if (useNative) {
+            const codes = await scanDetector_.detect(video);
+            if (codes && codes.length) scanHandleText_(codes[0].rawValue);
+          } else {
+            const w = video.videoWidth, h = video.videoHeight;
+            if (w && h) {
+              const sc = Math.min(1, 640 / w); canvas.width = Math.round(w * sc); canvas.height = Math.round(h * sc);
+              cx.drawImage(video, 0, 0, canvas.width, canvas.height);
+              const img = cx.getImageData(0, 0, canvas.width, canvas.height);
+              const r = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+              if (r && r.data) scanHandleText_(r.data);
+            }
+          }
+        } catch (e) {}
+        busy = false;
+      };
+      scanRaf_ = requestAnimationFrame(tick);
+    } catch (e) {
+      sInfo_((e && e.message ? e.message : 'Could not open the camera') + ' — you can still type the last digits below.', 'bad');
+    }
+  }
+  function closeScanner_() {
+    scanEl_.classList.remove('show');
+    if (scanRaf_) cancelAnimationFrame(scanRaf_); scanRaf_ = null;
+    if (scanStream_) { scanStream_.getTracks().forEach(t => t.stop()); scanStream_ = null; }
+    const v = document.getElementById('sVideo'); if (v) v.srcObject = null;
+    updateBulkBar();
+  }
+  document.getElementById('sDone').onclick = closeScanner_;
+  document.getElementById('sFind').onclick = scanFindLast_;
+  document.getElementById('sLast').addEventListener('keydown', e => { if (e.key === 'Enter') scanFindLast_(); });
+
   function wireBulkBar() {
+    const scanM = document.getElementById('scanBtnMode');
+    if (scanM) scanM.onclick = () => openScanner_();
     if (!state.markMode) {
+      document.getElementById('scanBtnIdle').onclick = () => { enterMarkMode('Present'); openScanner_(); };
       document.getElementById('modePresentBtn').onclick = () => enterMarkMode('Present');
       document.getElementById('modeAppearedBtn').onclick = () => enterMarkMode('Appeared');
       document.getElementById('modeShortlistBtn').onclick = () => enterMarkMode('Shortlisted');

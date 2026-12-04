@@ -2,23 +2,19 @@
 <html lang="en">
 <head>
 <base target="_top">
-<script src="/gas-shim.js"></script>
 <meta charset="UTF-8">
 <title>Attendance Kiosk</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>
   * { box-sizing: border-box; }
   body {
     margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
     background: #0f172a; color: #f1f5f9;
-    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     padding: 24px;
   }
   .card { width: 100%; max-width: 460px; text-align: center; }
-  .brand { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #539bd7; font-weight: 600; margin-bottom: 4px; }
+  .brand { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #818cf8; font-weight: 600; margin-bottom: 4px; }
   .company { font-size: 28px; font-weight: 700; margin: 0 0 2px; line-height: 1.15; }
   .session { font-size: 14px; color: #94a3b8; margin-bottom: 22px; }
   .qr-wrap {
@@ -30,7 +26,7 @@
   .fallback-link { display: block; margin-top: 10px; font-size: 11px; color: #94a3b8; word-break: break-all; }
   .timer-row { margin-top: 18px; display: flex; align-items: center; gap: 10px; justify-content: center; }
   .timer-track { flex: 1; max-width: 220px; height: 6px; background: #1e293b; border-radius: 999px; overflow: hidden; }
-  .timer-fill { height: 100%; background: #2c7cbd; border-radius: 999px; transition: width 1s linear; }
+  .timer-fill { height: 100%; background: #6366f1; border-radius: 999px; transition: width 1s linear; }
   .timer-label { font-size: 12px; color: #64748b; min-width: 62px; text-align: left; }
   .hint { margin-top: 20px; font-size: 13px; color: #64748b; }
   .stats { margin-top: 22px; display: flex; gap: 10px; justify-content: center; }
@@ -41,7 +37,7 @@
   .pulse { animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
 
-  .gate-badge { width: 48px; height: 48px; border-radius: 12px; background: #246498; color: #fff;
+  .gate-badge { width: 48px; height: 48px; border-radius: 12px; background: #4f46e5; color: #fff;
     display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; margin: 0 auto 14px; }
   .gate-title { font-size: 20px; font-weight: 700; margin: 0 0 6px; }
   .gate-sub { font-size: 13px; color: #94a3b8; margin-bottom: 22px; }
@@ -49,10 +45,10 @@
     width: 100%; padding: 14px; font-size: 18px; text-align: center; letter-spacing: .02em;
     border: 1px solid #334155; border-radius: 12px; margin-bottom: 14px; background: #1e293b; color: #f1f5f9;
   }
-  .gate-form input:focus { outline: none; border-color: #2c7cbd; box-shadow: 0 0 0 3px rgba(44,124,189,.25); }
+  .gate-form input:focus { outline: none; border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,.25); }
   .gate-form button {
     width: 100%; padding: 14px; font-size: 16px; font-weight: 600; color: #fff;
-    background: #246498; border: none; border-radius: 12px; cursor: pointer;
+    background: #4f46e5; border: none; border-radius: 12px; cursor: pointer;
   }
   .gate-form button:disabled { opacity: .55; }
   .gate-err { color: #f87171; font-size: 13px; margin: -6px 0 14px; }
@@ -70,25 +66,25 @@
      fallback click handler below can still fire while the real URL is
      still loading. */
   .backLink[aria-disabled="true"] { opacity: .6; }
-</style>
-<style id="polish-theme">
-  /* POLISH — consistent text rendering, touch feel and keyboard focus. Delete this block to revert. */
-  html { -webkit-text-size-adjust: 100%; }
-  body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; -webkit-tap-highlight-color: transparent; }
-  button:focus-visible, a:focus-visible, summary:focus-visible, [role="button"]:focus-visible { outline: 2px solid #75b9e3; outline-offset: 2px; }
-  button, .chip, .cnt, .stat, .gbadge { font-variant-numeric: tabular-nums; }
-</style>
-<style id="brand-theme">
-  /* BRAND THEME - deep navy kiosk with an orange highlight. Delete this block to revert. */
-  body { background: radial-gradient(1100px 620px at 50% -12%, #1d4f7c 0%, #21314e 46%, #16233f 100%) fixed; }
-  .brand { color: #f6a35c; }
-  .timer-fill { background: linear-gradient(90deg, #2c7cbd, #de6413); }
-  .stat { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08); }
-  .stat .n { color: #7fc0f0; }
-  .qr-wrap { border-radius: 22px; box-shadow: 0 18px 50px rgba(0,0,0,.45); }
-  .backLink { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.25); }
-  .gate-badge { background: #de6413; }
-  .gate-form button { background: #246498; }
+  .scanOpenBtn { margin-top: 18px; width: 100%; padding: 13px; font-size: 15px; font-weight: 700; color: #fff;
+    background: #0d9488; border: none; border-radius: 12px; cursor: pointer; }
+  #scanOv { position: fixed; inset: 0; z-index: 50; background: #0f172a; display: none; flex-direction: column; padding: 14px; gap: 10px; }
+  #scanOv.show { display: flex; }
+  #scanOv .sTop { display: flex; align-items: center; justify-content: space-between; }
+  #scanOv .sTitle { font-weight: 700; font-size: 16px; }
+  #scanOv .sDone { background: #4f46e5; color: #fff; border: none; border-radius: 10px; padding: 9px 16px; font-weight: 700; font-size: 14px; }
+  #scanOv .sVid { position: relative; flex: 0 0 auto; background: #000; border-radius: 14px; overflow: hidden; height: 38vh; }
+  #scanOv video { width: 100%; height: 100%; object-fit: cover; }
+  #scanOv .sFrame { position: absolute; inset: 18% 18%; border: 3px solid rgba(52,211,153,.85); border-radius: 14px; pointer-events: none; }
+  #scanOv .sInfo { text-align: center; font-size: 15px; font-weight: 700; min-height: 44px; padding: 10px; border-radius: 12px; background: #1e293b; color: #cbd5e1; }
+  #scanOv .sInfo.ok { background: #064e3b; color: #6ee7b7; } #scanOv .sInfo.warn { background: #78350f; color: #fcd34d; }
+  #scanOv .sInfo.bad { background: #7f1d1d; color: #fca5a5; } #scanOv .sInfo.busy { background: #1e293b; color: #94a3b8; }
+  #scanOv .sPick button { display: block; width: 100%; text-align: left; margin-top: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #f1f5f9; font-size: 14px; }
+  #scanOv .sManual { display: flex; gap: 8px; }
+  #scanOv .sManual input { flex: 1; min-width: 0; padding: 12px; font-size: 16px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #f1f5f9; }
+  #scanOv .sManual button { padding: 0 16px; border-radius: 10px; border: none; background: #0d9488; color: #fff; font-weight: 700; }
+  #scanOv .sRecent { flex: 1; overflow: auto; font-size: 13px; color: #94a3b8; text-align: left; }
+  #scanOv .sRecent div { padding: 5px 2px; border-top: 1px solid #1e293b; }
 </style>
 </head>
 <body>
@@ -137,15 +133,25 @@
         <div class="stat"><div class="n" id="presentCount">0</div><div class="l">Present</div></div>
         <div class="stat"><div class="n" id="registeredCount">0</div><div class="l">Registered</div></div>
       </div>
+      <button type="button" class="scanOpenBtn" id="scanOpenBtn">📷 Scan student QR / ID</button>
     </div>
   </div>
 
+<div id="scanOv">
+  <div class="sTop"><div class="sTitle">Scan to mark Present</div><button class="sDone" id="sDone" type="button">Done</button></div>
+  <div class="sVid"><video id="sVideo" playsinline muted></video><div class="sFrame"></div></div>
+  <div class="sInfo" id="sInfo">Point the camera at the student's registration QR.</div>
+  <div class="sPick" id="sPick"></div>
+  <div class="sManual"><input id="sLast" inputmode="numeric" placeholder="Or type last 4 digits of enrollment no." maxlength="20"><button id="sFind" type="button">Find</button></div>
+  <div class="sRecent" id="sRecent"></div>
+</div>
+
 <script>
-  const sessionId = PARAMS.session || '';
+  const sessionId = <?!= JSON.stringify(sessionId) ?>;
   // Set only when this Kiosk link was opened from the Volunteer Portal's
   // Attendance button (see openAttendance() in Volunteer.html) — lets that
   // already-logged-in mobile number skip re-typing itself into the gate.
-  const prefillMobile = PARAMS.mobile || '';
+  const prefillMobile = <?!= JSON.stringify(mobile) ?>;
   let countdownTimer = null;
   let statusTimer = null;
   let rotationSeconds = 45;
@@ -166,6 +172,9 @@
   // Scoped to this one session — a new drive (new session id) always asks
   // again, and it clears itself when the tab/browser closes.
   const gateStorageKey = 'kioskVolunteerVerified:' + sessionId;
+  const mobileStorageKey = 'kioskVolunteerMobile:' + sessionId;
+  let verifiedMobile = prefillMobile || '';
+  try { if (!verifiedMobile) verifiedMobile = sessionStorage.getItem(mobileStorageKey) || ''; } catch (e) {}
 
   const gateForm = document.getElementById('gateForm');
   const gateMobile = document.getElementById('gateMobile');
@@ -261,6 +270,7 @@
         return;
       }
       sessionStorage.setItem(gateStorageKey, '1');
+      verifiedMobile = mobile; try { sessionStorage.setItem(mobileStorageKey, mobile); } catch (e) {}
       clearInterval(statusTimer);
       statusTimer = setInterval(pollStatus, 5000);
       if (tokenErr) { showError('Error: ' + tokenErr.message); return; }
@@ -295,6 +305,7 @@
         gateSubmitBtn.textContent = 'Open Kiosk';
         if (res.success) {
           sessionStorage.setItem(gateStorageKey, '1');
+          verifiedMobile = mobile; try { sessionStorage.setItem(mobileStorageKey, mobile); } catch (e) {}
           startKiosk();
         } else {
           gateErr.textContent = res.message || 'This mobile number is not authorized for this drive.';
@@ -413,6 +424,144 @@
       .withFailureHandler(() => {})
       .getAttendanceSessionStatus(sessionId);
   }
+
+  // ===== Volunteer scan: scan a student's registration QR (or type the last digits) to mark them Present =====
+  const scanOv = document.getElementById('scanOv');
+  let scanStream = null, scanRaf = null, scanDetector = null, jsQRLoading = null;
+  const seen = {};            // text -> time, so one QR held in view is only sent once
+  const recent = [];
+  function sInfo(msg, cls) { const el = document.getElementById('sInfo'); el.textContent = msg; el.className = 'sInfo ' + (cls || ''); }
+  function beep(ok) {
+    try { if (navigator.vibrate) navigator.vibrate(ok ? 40 : [60, 40, 60]); } catch (e) {}
+    try {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      const ctx = new C(), o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = ok ? 880 : 300; g.gain.value = 0.08; o.connect(g); g.connect(ctx.destination);
+      o.start(); setTimeout(() => { o.stop(); ctx.close(); }, ok ? 90 : 220);
+    } catch (e) {}
+  }
+  function addRecent(line) {
+    recent.unshift(line); if (recent.length > 8) recent.pop();
+    const box = document.getElementById('sRecent'); box.innerHTML = '';
+    recent.forEach(t => { const d = document.createElement('div'); d.textContent = t; box.appendChild(d); });
+  }
+
+  function sendCheckIn(text, how) {
+    if (!verifiedMobile) { verifiedMobile = (window.prompt('Enter your mobile number (Attendance volunteer)') || '').trim(); }
+    if (!verifiedMobile) { sInfo('Your mobile number is needed to mark attendance.', 'bad'); return; }
+    sInfo('Checking…', 'busy');
+    google.script.run
+      .withSuccessHandler(res => {
+        document.getElementById('sPick').innerHTML = '';
+        if (res && res.success) {
+          if (res.alreadyPresent) {
+            sInfo(res.studentName + ' was already Present' + (res.previousCheckInTime ? ' (' + res.previousCheckInTime + ')' : ''), 'warn'); beep(false);
+            addRecent('• already present: ' + res.studentName);
+          } else {
+            sInfo('✓ ' + res.studentName + ' marked Present', 'ok'); beep(true);
+            addRecent('✓ ' + res.studentName + ' · ' + (res.enrollmentNo || '') + ' · ' + (res.checkInTime || ''));
+            const n = document.getElementById('presentCount'); n.textContent = (parseInt(n.textContent, 10) || 0) + 1;
+          }
+          document.getElementById('sLast').value = '';
+        } else if (res && res.ambiguous) {
+          sInfo(res.message, 'warn');
+          const pick = document.getElementById('sPick');
+          (res.matches || []).forEach(m => {
+            const b = document.createElement('button'); b.type = 'button';
+            b.textContent = (m.name || '') + ' · ' + m.enrollment;
+            b.onclick = () => sendCheckIn(m.enrollment, 'exact');
+            pick.appendChild(b);
+          });
+        } else {
+          sInfo((res && res.message) || 'Could not mark this student.', 'bad'); beep(false);
+          addRecent('✗ ' + ((res && res.message) || 'failed'));
+        }
+      })
+      .withFailureHandler(err => { sInfo('Error: ' + (err && err.message ? err.message : 'network problem') + ' - tap the QR again.', 'bad'); beep(false); })
+      .volunteerCheckInStudent(sessionId, verifiedMobile, text, how);
+  }
+
+  function onCode(text) {
+    text = String(text || '').trim();
+    if (text.replace(/[^A-Za-z0-9]/g, '').length < 4) return;   // stray / half-read code - ignore quietly
+    const now = Date.now();
+    if (seen[text] && now - seen[text] < 6000) return;     // still in view / just sent
+    seen[text] = now;
+    sendCheckIn(text, 'scan');
+  }
+
+  function loadJsQR() {
+    if (window.jsQR) return Promise.resolve();
+    if (jsQRLoading) return jsQRLoading;
+    jsQRLoading = new Promise((res, rej) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js';
+      sc.onload = res; sc.onerror = () => rej(new Error('Scanner library failed to load'));
+      document.head.appendChild(sc);
+    });
+    return jsQRLoading;
+  }
+
+  async function openScanner() {
+    scanOv.classList.add('show');
+    document.getElementById('sPick').innerHTML = '';
+    sInfo("Point the camera at the student's registration QR.", '');
+    const video = document.getElementById('sVideo');
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Camera not available here (needs https, opened in the browser)');
+      scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      video.srcObject = scanStream; await video.play();
+      let native = false;
+      if ('BarcodeDetector' in window) {
+        try {
+          const fm = await BarcodeDetector.getSupportedFormats();
+          const want = ['qr_code'].filter(f => fm.indexOf(f) !== -1);
+          if (want.length) { scanDetector = new BarcodeDetector({ formats: want }); native = true; }
+        } catch (e) {}
+      }
+      if (!native) await loadJsQR();
+      const canvas = document.createElement('canvas'), cx = canvas.getContext('2d', { willReadFrequently: true });
+      let busy = false, lastRun = 0;
+      const tick = async (ts) => {
+        if (!scanStream) return;
+        scanRaf = requestAnimationFrame(tick);
+        if (busy || ts - lastRun < 140 || video.readyState < 2) return;
+        busy = true; lastRun = ts;
+        try {
+          if (native) {
+            const codes = await scanDetector.detect(video);
+            if (codes && codes.length) onCode(codes[0].rawValue);
+          } else {
+            const w = video.videoWidth, h = video.videoHeight;
+            if (w && h) {
+              const k = Math.min(1, 640 / w); canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+              cx.drawImage(video, 0, 0, canvas.width, canvas.height);
+              const img = cx.getImageData(0, 0, canvas.width, canvas.height);
+              const r = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+              if (r && r.data) onCode(r.data);
+            }
+          }
+        } catch (e) {}
+        busy = false;
+      };
+      scanRaf = requestAnimationFrame(tick);
+    } catch (e) {
+      sInfo((e && e.message ? e.message : 'Could not open the camera') + ' - you can still type the last digits below.', 'bad');
+    }
+  }
+  function closeScanner() {
+    scanOv.classList.remove('show');
+    if (scanRaf) cancelAnimationFrame(scanRaf); scanRaf = null;
+    if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+  }
+  document.getElementById('scanOpenBtn').onclick = openScanner;
+  document.getElementById('sDone').onclick = closeScanner;
+  document.getElementById('sFind').onclick = () => {
+    const q = document.getElementById('sLast').value.trim();
+    if (q.replace(/[^A-Za-z0-9]/g, '').length < 3) { sInfo('Type at least 3 characters.', 'warn'); return; }
+    sendCheckIn(q, 'last');
+  };
+  document.getElementById('sLast').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('sFind').click(); });
 </script>
 </body>
 </html>

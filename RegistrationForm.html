@@ -3,6 +3,7 @@
 <head>
 <base target="_top">
 <script src="/gas-shim.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
 <meta charset="UTF-8">
 <title>Registration Form</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -136,7 +137,7 @@
     display: inline-block; background: #fff; border-radius: 16px; padding: 16px;
     border: 1px solid var(--line, #e5e7eb); box-shadow: 0 6px 20px -10px rgba(0,0,0,.25);
   }
-  .qr-wrap img { display: block; width: 200px; height: 200px; }
+  .qr-wrap img { display: block; width: 240px; height: 240px; }
   .qr-caption { margin-top: 10px; font-size: 12.5px; color: var(--muted); max-width: 320px; margin-left: auto; margin-right: auto; }
   .qr-save-btn {
     margin-top: 14px; display: inline-block; font-size: 13px; font-weight: 600; text-decoration: none;
@@ -304,9 +305,9 @@
             <img id="successQrImg" alt="Your attendance QR code">
           </div>
           <p class="qr-caption">
-            Save this QR code (screenshot it) and bring it on drive day — a volunteer will scan it to mark your attendance.
+            Save this QR code to your phone and show it to the volunteer on drive day — they will scan it to mark your attendance. If saving does not work, take a screenshot.
           </p>
-          <a id="qrDownloadLink" class="qr-save-btn" download="attendance-qr.png" href="#">Save QR Code</a>
+          <a id="qrDownloadLink" class="qr-save-btn" download="attendance-qr.png" href="#">Save QR to my phone</a>
         </div>
       </div>
     </div>
@@ -397,6 +398,56 @@
   }
 
   // ---------- Online test panel (registered students only) ----------
+  // ---------- Attendance QR (drawn on this phone - nothing is sent to another website) ----------
+  function drawQrCard_(payload, name, company) {
+    const qr = qrcode(0, 'M');
+    qr.addData(String(payload));
+    qr.make();
+    const n = qr.getModuleCount(), W = 520, QR = 400, quiet = 4;
+    const cell = Math.floor(QR / (n + quiet * 2));
+    const size = cell * n, off = Math.floor((QR - size) / 2);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = W;
+    const cx = cv.getContext('2d');
+    cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, W, W);
+    cx.fillStyle = '#000000';
+    const ox = Math.floor((W - QR) / 2) + off, oy = 10 + off;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) cx.fillRect(ox + c * cell, oy + r * cell, cell, cell);
+    cx.textAlign = 'center'; cx.fillStyle = '#111827';
+    const fit = (txt, px, weight, y) => {
+      let f = px; cx.font = weight + ' ' + f + 'px sans-serif';
+      while (cx.measureText(txt).width > W - 40 && f > 12) { f -= 2; cx.font = weight + ' ' + f + 'px sans-serif'; }
+      cx.fillText(txt, W / 2, y);
+    };
+    fit(String(name || ''), 28, '700', 450);
+    fit(String(payload), 24, '600', 482);
+    cx.fillStyle = '#6b7280'; fit(String(company || '') + ' drive', 18, '500', 508);
+    return cv.toDataURL('image/png');
+  }
+
+  function renderAttendanceQr_(payload, name, company) {
+    if (!payload) return;
+    let url = '';
+    try { if (typeof qrcode === 'function') url = drawQrCard_(payload, name, company); } catch (e) { url = ''; }
+    if (!url) url = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=8&data=' + encodeURIComponent(String(payload));  // fallback
+    const img = document.getElementById('successQrImg'), dl = document.getElementById('qrDownloadLink');
+    img.src = url;
+    dl.href = url;
+    dl.setAttribute('download', 'attendance-qr-' + String(payload).replace(/[^A-Za-z0-9_-]/g, '') + '.png');
+    // iPhones save pictures through the share sheet ("Save Image"); everyone else gets a normal download.
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    dl.onclick = async function (ev) {
+      if (!ios || !navigator.canShare || url.indexOf('data:') !== 0) return;
+      ev.preventDefault();
+      try {
+        const blob = await (await fetch(url)).blob();
+        const file = new File([blob], 'attendance-qr.png', { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'Attendance QR' });
+        else window.open(url, '_blank');
+      } catch (e) { /* cancelled */ }
+    };
+    document.getElementById('qrNote').style.display = 'block';
+  }
+
   let testTimerId = null;
   let testSkewMs = 0;       // server clock minus this device's clock, so a wrong phone clock can't unlock the test early
   let testEnrollment = '';
@@ -1229,15 +1280,8 @@
           warnEl.textContent = res.warning;
           warnEl.classList.remove('hidden');
         }
-        if (res.qrPayload) {
-          const qrImg = document.getElementById('successQrImg');
-          const qrDownload = document.getElementById('qrDownloadLink');
-          const qrApiUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=8&data='
-            + encodeURIComponent(res.qrPayload);
-          qrImg.src = qrApiUrl;
-          qrDownload.href = qrApiUrl;
-          document.getElementById('qrNote').style.display = 'block';
-        }
+        // Attendance QR: holds only the enrollment number, so the volunteer scanner can match the student.
+        renderAttendanceQr_(res.qrPayload || enrollment, successName, companyName);
         stopCountdown();
         show('successState');
         // If this drive has an online test, swap in the congratulations message + test button.

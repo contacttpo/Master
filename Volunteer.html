@@ -1903,7 +1903,7 @@
     const video = document.getElementById('sVideo');
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Camera not available on this page (needs https)');
-      scanStream_ = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      scanStream_ = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
       video.srcObject = scanStream_; await video.play();
       let useNative = false;
       if ('BarcodeDetector' in window) {
@@ -1913,26 +1913,46 @@
           if (want.length) { scanDetector_ = new BarcodeDetector({ formats: want }); useNative = true; }
         } catch (e) {}
       }
-      if (!useNative) await loadJsQR_();
+      // The built-in detector is fast but not on every phone, and it can stall. So the software reader (jsQR) is
+      // always loaded too and used whenever the built-in one finds nothing.
+      let jsqrReady = !!window.jsQR, jsqrFailed = false;
+      if (!jsqrReady) loadJsQR_().then(() => { jsqrReady = true; }).catch(() => { jsqrFailed = true; if (!useNative) sInfo_('Scanner library could not load (check internet / ad-blocker). Type the last digits below instead.', 'bad'); });
+      if (!useNative) { try { await loadJsQR_(); jsqrReady = true; } catch (e) { jsqrFailed = true; } }
       const canvas = document.createElement('canvas'), cx = canvas.getContext('2d', { willReadFrequently: true });
-      let busy = false, lastRun = 0;
+      let busy = false, lastRun = 0, nativeFails = 0, frames = 0, hadRead = false;
+      const t0 = Date.now(); let lastHint = 0;
+      const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
       const tick = async (ts) => {
         if (!scanStream_) return;
         scanRaf_ = requestAnimationFrame(tick);
         if (busy || ts - lastRun < 140 || video.readyState < 2) return;
-        busy = true; lastRun = ts;
+        busy = true; lastRun = ts; frames++;
         try {
+          let found = '';
           if (useNative) {
-            const codes = await scanDetector_.detect(video);
-            if (codes && codes.length) scanHandleText_(codes[0].rawValue);
-          } else {
+            try {
+              const codes = await withTimeout(scanDetector_.detect(video), 1200);
+              if (codes && codes.length) found = codes[0].rawValue;
+            } catch (e) { if (++nativeFails >= 3) useNative = false; }   // built-in reader keeps failing -> switch to jsQR
+          }
+          if (!found && jsqrReady && window.jsQR) {
             const w = video.videoWidth, h = video.videoHeight;
             if (w && h) {
-              const sc = Math.min(1, 640 / w); canvas.width = Math.round(w * sc); canvas.height = Math.round(h * sc);
+              const sc = Math.min(1, 800 / w); canvas.width = Math.round(w * sc); canvas.height = Math.round(h * sc);
               cx.drawImage(video, 0, 0, canvas.width, canvas.height);
               const img = cx.getImageData(0, 0, canvas.width, canvas.height);
-              const r = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
-              if (r && r.data) scanHandleText_(r.data);
+              const r = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+              if (r && r.data) found = r.data;
+            }
+          }
+          if (found) { hadRead = true; scanHandleText_(found); }
+          else if (!hadRead && Date.now() - lastHint > 2000) {
+            lastHint = Date.now();
+            const el = document.getElementById('sInfo');
+            if (el && (el.className === 'sInfo' || el.className === 'sInfo ')) {
+              const secs = Math.round((Date.now() - t0) / 1000);
+              el.textContent = secs < 6 ? 'Camera on — looking for a QR code…'
+                : 'Still looking (' + secs + 's). Hold the phone 15–25 cm away, turn its brightness up, avoid glare — or type the last digits below.';
             }
           }
         } catch (e) {}

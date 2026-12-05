@@ -66,26 +66,6 @@
      fallback click handler below can still fire while the real URL is
      still loading. */
   .backLink[aria-disabled="true"] { opacity: .6; }
-  .scanOpenBtn { margin-top: 18px; width: 100%; padding: 13px; font-size: 15px; font-weight: 700; color: #fff;
-    background: #0d9488; border: none; border-radius: 12px; cursor: pointer; }
-  #scanOv { position: fixed; inset: 0; z-index: 50; background: #0f172a; display: none; flex-direction: column; padding: 14px; gap: 10px; }
-  #scanOv.show { display: flex; }
-  #scanOv .sTop { display: flex; align-items: center; justify-content: space-between; }
-  #scanOv .sTitle { font-weight: 700; font-size: 16px; }
-  #scanOv .sDone { background: #4f46e5; color: #fff; border: none; border-radius: 10px; padding: 9px 16px; font-weight: 700; font-size: 14px; }
-  #scanOv .sVid { position: relative; flex: 0 0 auto; background: #000; border-radius: 14px; overflow: hidden; height: 38vh; }
-  #scanOv video { width: 100%; height: 100%; object-fit: cover; }
-  #scanOv .sFrame { position: absolute; inset: 18% 18%; border: 3px solid rgba(52,211,153,.85); border-radius: 14px; pointer-events: none; }
-  #scanOv .sInfo { text-align: center; font-size: 15px; font-weight: 700; min-height: 44px; padding: 10px; border-radius: 12px; background: #1e293b; color: #cbd5e1; }
-  #scanOv .sInfo.ok { background: #064e3b; color: #6ee7b7; } #scanOv .sInfo.warn { background: #78350f; color: #fcd34d; }
-  #scanOv .sInfo.bad { background: #7f1d1d; color: #fca5a5; } #scanOv .sInfo.busy { background: #1e293b; color: #94a3b8; }
-  #scanOv .sPick button { display: block; width: 100%; text-align: left; margin-top: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #f1f5f9; font-size: 14px; }
-  #scanOv .sManual { display: flex; gap: 8px; }
-  #scanOv .sManual input { flex: 1; min-width: 0; padding: 12px; font-size: 16px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #f1f5f9; }
-  #scanOv .sPhoto { display: block; text-align: center; background: #0d9488; color: #fff; border-radius: 10px; padding: 11px; font-weight: 700; font-size: 14px; }
-  #scanOv .sManual button { padding: 0 16px; border-radius: 10px; border: none; background: #0d9488; color: #fff; font-weight: 700; }
-  #scanOv .sRecent { flex: 1; overflow: auto; font-size: 13px; color: #94a3b8; text-align: left; }
-  #scanOv .sRecent div { padding: 5px 2px; border-top: 1px solid #1e293b; }
 </style>
 </head>
 <body>
@@ -134,20 +114,8 @@
         <div class="stat"><div class="n" id="presentCount">0</div><div class="l">Present</div></div>
         <div class="stat"><div class="n" id="registeredCount">0</div><div class="l">Registered</div></div>
       </div>
-      <button type="button" class="scanOpenBtn" id="scanOpenBtn">📷 Scan student QR / ID</button>
     </div>
   </div>
-
-<div id="scanOv">
-  <div class="sTop"><div class="sTitle">Scan to mark Present</div><button class="sDone" id="sDone" type="button">Done</button></div>
-  <div class="sVid"><video id="sVideo" playsinline muted></video><div class="sFrame"></div></div>
-  <div class="sInfo" id="sInfo">Point the camera at the student's registration QR.</div>
-  <div class="sPick" id="sPick"></div>
-  <div class="sManual"><input id="sLast" inputmode="numeric" placeholder="Or type last 4 digits of enrollment no." maxlength="20"><button id="sFind" type="button">Find</button></div>
-  <button type="button" id="sCapture" class="sPhoto" style="border:none;width:100%">📷 Capture a sharp still &amp; read it</button>
-  <label class="sPhoto">📸 Not scanning? Take a photo of the QR<input type="file" id="sPhoto" accept="image/*" capture="environment" hidden></label>
-  <div class="sRecent" id="sRecent"></div>
-</div>
 
 <script>
   const sessionId = <?!= JSON.stringify(sessionId) ?>;
@@ -175,9 +143,6 @@
   // Scoped to this one session — a new drive (new session id) always asks
   // again, and it clears itself when the tab/browser closes.
   const gateStorageKey = 'kioskVolunteerVerified:' + sessionId;
-  const mobileStorageKey = 'kioskVolunteerMobile:' + sessionId;
-  let verifiedMobile = prefillMobile || '';
-  try { if (!verifiedMobile) verifiedMobile = sessionStorage.getItem(mobileStorageKey) || ''; } catch (e) {}
 
   const gateForm = document.getElementById('gateForm');
   const gateMobile = document.getElementById('gateMobile');
@@ -273,7 +238,6 @@
         return;
       }
       sessionStorage.setItem(gateStorageKey, '1');
-      verifiedMobile = mobile; try { sessionStorage.setItem(mobileStorageKey, mobile); } catch (e) {}
       clearInterval(statusTimer);
       statusTimer = setInterval(pollStatus, 5000);
       if (tokenErr) { showError('Error: ' + tokenErr.message); return; }
@@ -308,7 +272,6 @@
         gateSubmitBtn.textContent = 'Open Kiosk';
         if (res.success) {
           sessionStorage.setItem(gateStorageKey, '1');
-          verifiedMobile = mobile; try { sessionStorage.setItem(mobileStorageKey, mobile); } catch (e) {}
           startKiosk();
         } else {
           gateErr.textContent = res.message || 'This mobile number is not authorized for this drive.';
@@ -427,246 +390,6 @@
       .withFailureHandler(() => {})
       .getAttendanceSessionStatus(sessionId);
   }
-
-  // ===== Volunteer scan: scan a student's registration QR (or type the last digits) to mark them Present =====
-  const scanOv = document.getElementById('scanOv');
-  let scanStream = null, scanRaf = null, scanDetector = null, jsQRLoading = null;
-  const seen = {};            // text -> time, so one QR held in view is only sent once
-  const recent = [];
-  function sInfo(msg, cls) { const el = document.getElementById('sInfo'); el.textContent = msg; el.className = 'sInfo ' + (cls || ''); }
-  function beep(ok) {
-    try { if (navigator.vibrate) navigator.vibrate(ok ? 40 : [60, 40, 60]); } catch (e) {}
-    try {
-      const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-      const ctx = new C(), o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = ok ? 880 : 300; g.gain.value = 0.08; o.connect(g); g.connect(ctx.destination);
-      o.start(); setTimeout(() => { o.stop(); ctx.close(); }, ok ? 90 : 220);
-    } catch (e) {}
-  }
-  function addRecent(line) {
-    recent.unshift(line); if (recent.length > 8) recent.pop();
-    const box = document.getElementById('sRecent'); box.innerHTML = '';
-    recent.forEach(t => { const d = document.createElement('div'); d.textContent = t; box.appendChild(d); });
-  }
-
-  function sendCheckIn(text, how) {
-    if (!verifiedMobile) { verifiedMobile = (window.prompt('Enter your mobile number (Attendance volunteer)') || '').trim(); }
-    if (!verifiedMobile) { sInfo('Your mobile number is needed to mark attendance.', 'bad'); return; }
-    sInfo('Checking…', 'busy');
-    google.script.run
-      .withSuccessHandler(res => {
-        document.getElementById('sPick').innerHTML = '';
-        if (res && res.success) {
-          if (res.alreadyPresent) {
-            sInfo(res.studentName + ' was already Present' + (res.previousCheckInTime ? ' (' + res.previousCheckInTime + ')' : ''), 'warn'); beep(false);
-            addRecent('• already present: ' + res.studentName);
-          } else {
-            sInfo('✓ ' + res.studentName + ' marked Present', 'ok'); beep(true);
-            addRecent('✓ ' + res.studentName + ' · ' + (res.enrollmentNo || '') + ' · ' + (res.checkInTime || ''));
-            const n = document.getElementById('presentCount'); n.textContent = (parseInt(n.textContent, 10) || 0) + 1;
-          }
-          document.getElementById('sLast').value = ''; try { document.getElementById('sLast').focus(); } catch (e) {}
-        } else if (res && res.ambiguous) {
-          sInfo(res.message, 'warn');
-          const pick = document.getElementById('sPick');
-          (res.matches || []).forEach(m => {
-            const b = document.createElement('button'); b.type = 'button';
-            b.textContent = (m.name || '') + ' · ' + m.enrollment;
-            b.onclick = () => sendCheckIn(m.enrollment, 'exact');
-            pick.appendChild(b);
-          });
-        } else {
-          sInfo((res && res.message) || 'Could not mark this student.', 'bad'); beep(false);
-          addRecent('✗ ' + ((res && res.message) || 'failed'));
-        }
-      })
-      .withFailureHandler(err => { sInfo('Error: ' + (err && err.message ? err.message : 'network problem') + ' - tap the QR again.', 'bad'); beep(false); })
-      .volunteerCheckInStudent(sessionId, verifiedMobile, text, how);
-  }
-
-  function onCode(text) {
-    text = String(text || '').trim();
-    if (text.replace(/[^A-Za-z0-9]/g, '').length < 4) return;   // stray / half-read code - ignore quietly
-    const now = Date.now();
-    if (seen[text] && now - seen[text] < 6000) return;     // still in view / just sent
-    seen[text] = now;
-    sendCheckIn(text, 'scan');
-  }
-
-  // Reads a QR from a video frame or a still image. Real-world pictures (small, tilted, slightly blurry, noisy) often fail
-  // at full size, so each frame is tried a different way in turn: shrunk, centre-crop zoomed, zoomed, and full size.
-  function qrTry_(src, sw, sh, strat, cv, cx) {
-    let sx = 0, sy = 0, cw = sw, ch = sh, outW, blur = false, inv = 'dontInvert';
-    if (strat === 0) outW = Math.max(320, Math.round(sw / 2));
-    else if (strat === 1) { sx = sw * 0.2; sy = sh * 0.2; cw = sw * 0.6; ch = sh * 0.6; outW = Math.min(1280, Math.round(cw * 2)); blur = true; }
-    else if (strat === 2) outW = Math.min(1280, sw * 2);
-    else { outW = Math.min(800, sw); inv = 'attemptBoth'; }
-    const outH = Math.max(1, Math.round(outW * ch / cw));
-    cv.width = outW; cv.height = outH;
-    cx.imageSmoothingQuality = 'high';
-    try { cx.filter = blur ? 'blur(1px)' : 'none'; } catch (e) {}
-    cx.drawImage(src, sx, sy, cw, ch, 0, 0, outW, outH);
-    try { cx.filter = 'none'; } catch (e) {}
-    const img = cx.getImageData(0, 0, outW, outH);
-    const r = window.jsQR(img.data, outW, outH, { inversionAttempts: inv });
-    return r && r.data ? r.data : '';
-  }
-  // Full-quality still from the LIVE camera (works on PCs, where the phone-style photo button cannot). Tries the camera's
-  // own photo mode (much sharper / higher resolution than the preview), else grabs the biggest frame it can.
-  async function liveStillBlob_(stream, video) {
-    const track = stream && stream.getVideoTracks && stream.getVideoTracks()[0];
-    if (track && 'ImageCapture' in window) {
-      try { const ic = new ImageCapture(track); return await ic.takePhoto(); } catch (e) {}
-      try {
-        const bmp = await new ImageCapture(track).grabFrame();
-        const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
-        return await new Promise(res => c.toBlob(res, 'image/png'));
-      } catch (e) {}
-    }
-    const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
-    c.getContext('2d').drawImage(video, 0, 0);
-    return await new Promise(res => c.toBlob(res, 'image/png'));
-  }
-
-  // Photo fallback: the phone's own camera takes a sharp still, which reads far better than a live video frame.
-  async function qrFromPhoto_(file) {
-    const url = URL.createObjectURL(file);
-    try {
-      const img = new Image(); img.src = url; await img.decode();
-      const k = Math.min(1, 1600 / img.naturalWidth);
-      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      let text = '';
-      if ('BarcodeDetector' in window) { try { const r = await new BarcodeDetector({ formats: ['qr_code'] }).detect(c); if (r && r.length) text = r[0].rawValue; } catch (e) {} }
-      if (!text) {
-        await loadJsQR().catch(() => {});
-        if (window.jsQR) { const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true }); for (const st of [3, 0, 2, 1]) { text = qrTry_(c, c.width, c.height, st, cv, cx); if (text) break; } }
-      }
-      return text;
-    } finally { URL.revokeObjectURL(url); }
-  }
-
-  // The QR reader library is NOT part of the page (keeps the page light and quick to open on a phone).
-  // It is fetched only when someone opens the scanner: first from this site (/jsqr.min.js), then from a CDN.
-  function loadJsQR() {
-    if (window.jsQR) return Promise.resolve();
-    if (jsQRLoading) return jsQRLoading;
-    const tryLoad = url => new Promise((res, rej) => {
-      const sc = document.createElement('script');
-      sc.src = url; sc.onload = () => (window.jsQR ? res() : rej(new Error('bad library'))); sc.onerror = () => rej(new Error('load failed'));
-      document.head.appendChild(sc);
-    });
-    jsQRLoading = tryLoad('/jsqr.min.js')
-      .catch(() => tryLoad('https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js'))
-      .catch(e => { jsQRLoading = null; throw new Error('Scanner library failed to load'); });
-    return jsQRLoading;
-  }
-
-  async function openScanner() {
-    scanOv.classList.add('show');
-    document.getElementById('sPick').innerHTML = '';
-    sInfo("Point the camera at the student's registration QR.", '');
-    const video = document.getElementById('sVideo');
-    try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Camera not available here (needs https, opened in the browser)');
-      scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-      video.srcObject = scanStream; await video.play();
-      try { await scanStream.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}   // keep a close-up QR in focus
-      let native = false;
-      if ('BarcodeDetector' in window) {
-        try {
-          const fm = await BarcodeDetector.getSupportedFormats();
-          if (fm.indexOf('qr_code') !== -1) { scanDetector = new BarcodeDetector({ formats: ['qr_code'] }); native = true; }
-        } catch (e) {}
-      }
-      // The built-in reader is fast but not on every phone and can stall, so the software reader (jsQR) is loaded too.
-      let jsqrReady = !!window.jsQR;
-      if (!jsqrReady) loadJsQR().then(() => { jsqrReady = true; }).catch(() => { if (!native) sInfo('Scanner library could not load (check internet / ad-blocker). Type the last digits below instead.', 'bad'); });
-      if (!native) { try { await loadJsQR(); jsqrReady = true; } catch (e) {} }
-      const canvas = document.createElement('canvas'), cx = canvas.getContext('2d', { willReadFrequently: true });
-      let busy = false, lastRun = 0, nativeFails = 0, hadRead = false, lastHint = 0, frameNo = 0;
-      const t0 = Date.now();
-      const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
-      const tick = async (ts) => {
-        if (!scanStream) return;
-        scanRaf = requestAnimationFrame(tick);
-        if (busy || ts - lastRun < 140 || video.readyState < 2) return;
-        busy = true; lastRun = ts;
-        try {
-          let found = '';
-          if (native) {
-            try {
-              const codes = await withTimeout(scanDetector.detect(video), 1200);
-              if (codes && codes.length) found = codes[0].rawValue;
-            } catch (e) { if (++nativeFails >= 3) native = false; }
-          }
-          if (!found && jsqrReady && window.jsQR) {
-            const w = video.videoWidth, h = video.videoHeight;
-            if (w && h) found = qrTry_(video, w, h, [0, 1, 2, 3][frameNo++ % 4], canvas, cx);
-          }
-          if (found) { hadRead = true; onCode(found); }
-          else if (!hadRead && Date.now() - lastHint > 2000) {
-            lastHint = Date.now();
-            const el = document.getElementById('sInfo');
-            if (el && el.className.trim() === 'sInfo') {
-              const secs = Math.round((Date.now() - t0) / 1000);
-              const info = ' [' + (video.videoWidth || 0) + '×' + (video.videoHeight || 0) + (native ? ' · built-in+backup reader' : ' · backup reader') + ']';
-              el.textContent = secs < 6 ? 'Camera on — looking for a QR code…' + info
-                : 'Still looking (' + secs + 's). Hold the phone 15–25 cm away, turn its brightness up, avoid glare — or type the last digits below.' + info;
-            }
-          }
-        } catch (e) {}
-        busy = false;
-      };
-      scanRaf = requestAnimationFrame(tick);
-    } catch (e) {
-      sInfo((e && e.message ? e.message : 'Could not open the camera') + ' - you can still type the last digits below.', 'bad');
-    }
-  }
-  function closeScanner() {
-    scanOv.classList.remove('show');
-    if (scanRaf) cancelAnimationFrame(scanRaf); scanRaf = null;
-    if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
-  }
-  document.getElementById('scanOpenBtn').onclick = openScanner;
-  document.getElementById('sDone').onclick = closeScanner;
-  document.getElementById('sFind').onclick = () => {
-    const q = document.getElementById('sLast').value.trim();
-    if (q.replace(/[^A-Za-z0-9]/g, '').length < 3) { sInfo('Type at least 3 characters.', 'warn'); return; }
-    sendCheckIn(q, 'last');
-  };
-  document.getElementById('sLast').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('sFind').click(); });
-  document.getElementById('sCapture').addEventListener('click', async () => {
-    const video = document.getElementById('sVideo');
-    if (!scanStream || !video || !video.videoWidth) { sInfo('Start the camera first, then hold the QR steady and tap again.', 'warn'); return; }
-    sInfo('Capturing a sharp still…', 'busy');
-    try {
-      const blob = await liveStillBlob_(scanStream, video);
-      const text = blob ? await qrFromPhoto_(blob) : '';
-      if (text) { delete seen[String(text).trim()]; onCode(text); }
-      else sInfo('Could not read a QR in that still. Hold the QR steady, fill more of the picture, and tap again.', 'bad');
-    } catch (err) { sInfo('Could not capture a still — try the photo button or type the digits.', 'bad'); }
-  });
-  document.getElementById('sPhoto').addEventListener('change', async e => {
-    const f = e.target.files && e.target.files[0]; e.target.value = '';
-    if (!f) return;
-    sInfo('Reading the photo…', 'busy');
-    try {
-      const text = await qrFromPhoto_(f);
-      if (text) { delete seen[String(text).trim()]; onCode(text); }
-      else sInfo('No QR found in that photo. Retake it closer and straight-on, with the QR filling most of the picture.', 'bad');
-    } catch (err) { sInfo('Could not read that photo — try again.', 'bad'); }
-  });
-  // typing 4+ characters searches by itself (no need to press Find)
-  let typeTimer = null;
-  document.getElementById('sLast').addEventListener('input', () => {
-    clearTimeout(typeTimer);
-    typeTimer = setTimeout(() => {
-      const v = document.getElementById('sLast').value.replace(/[^A-Za-z0-9]/g, '');
-      if (v.length >= 4) document.getElementById('sFind').click();
-    }, 650);
-  });
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font:10px/1 sans-serif;color:#94a3b8;opacity:.7;pointer-events:none;z-index:1">build K-0512f</div>
 </body>
 </html>

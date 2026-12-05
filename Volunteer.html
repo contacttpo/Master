@@ -478,18 +478,6 @@
   #undoBar.show { display: flex; }
   #undoBar button { background: #fbbf24; color: #1e293b; border: none; border-radius: 8px; padding: 6px 12px; font-weight: 800; font-size: 13px; }
 
-  #attOv { position: fixed; inset: 0; z-index: 80; background: rgba(2,6,23,.92); color: #fff; display: none; flex-direction: column; padding: 14px; gap: 10px; }
-  #attOv.show { display: flex; }
-  #attOv .aTop { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  #attOv .aTitle { font-weight: 800; font-size: 15px; }
-  #attOv .aDone { background: #22c55e; color: #052e16; border: none; border-radius: 9px; padding: 8px 16px; font-weight: 800; font-size: 14px; }
-  #attOv .aInfo { font-size: 15px; min-height: 44px; padding: 10px 12px; border-radius: 10px; background: #1e293b; color: #cbd5e1; }
-  #attOv .aInfo.ok { background: #064e3b; color: #6ee7b7; } #attOv .aInfo.warn { background: #78350f; color: #fcd34d; } #attOv .aInfo.bad { background: #7f1d1d; color: #fca5a5; }
-  #attOv .aManual { display: flex; gap: 8px; }
-  #attOv .aManual input { flex: 1; min-width: 0; border-radius: 9px; border: 1px solid #334155; background: #0f172a; color: #fff; padding: 12px; font-size: 17px; }
-  #attOv .aManual button { background: #0d9488; color: #fff; border: none; border-radius: 9px; padding: 0 16px; font-weight: 700; }
-  #attOv .aPick { display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow: auto; }
-  #attOv .aPick button { text-align: left; background: #1e293b; color: #fff; border: 1px solid #334155; border-radius: 9px; padding: 10px 12px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -771,17 +759,6 @@
           });
           row.appendChild(btn);
           openAttendance(a, s.Session_ID, btn);
-        });
-        // Mark attendance by typing the student's enrollment number (or its last digits).
-        sessions.forEach(s => {
-          if (s.Registration_Mode === 'spot') return;
-          const sb = document.createElement('button');
-          sb.type = 'button';
-          sb.className = 'sessBtn';
-          sb.style.cssText = 'display:block;width:100%;margin-top:8px;background:#0d9488;color:#fff;border:none;';
-          sb.textContent = '✍ Mark attendance by enrollment no.' + (modeCounts[s.Registration_Mode] > 1 ? ' — ' + s.Session_Name : '');
-          sb.onclick = () => openAttTyped_({ sessionId: s.Session_ID, company: a.Company_Name, count: 0 });
-          attCard.appendChild(sb);
         });
         body.appendChild(attCard);
       });
@@ -1759,74 +1736,6 @@
     `;
   }
 
-  // ===== Attendance by typing the enrollment number (no camera) =====
-  // The volunteer types the full number or just its last digits; the server finds the registered student and marks Present.
-  let attTyped_ = null;   // { sessionId, company, count } while the panel is open
-  const attEl_ = document.createElement('div');
-  attEl_.id = 'attOv';
-  attEl_.innerHTML = '<div class="aTop"><div class="aTitle" id="aTitle">Attendance</div><button class="aDone" id="aDone" type="button">Done</button></div>' +
-    '<div class="aInfo" id="aInfo"></div>' +
-    '<div class="aPick" id="aPick"></div>' +
-    '<div class="aManual"><input id="aInput" inputmode="numeric" placeholder="Enrollment no. or last 4 digits" maxlength="20" autocomplete="off"><button id="aFind" type="button">Find</button></div>';
-  document.body.appendChild(attEl_);
-
-  function aInfo_(msg, cls) { const el = document.getElementById('aInfo'); el.textContent = msg; el.className = 'aInfo ' + (cls || ''); }
-  function aNorm_(x) { return String(x == null ? '' : x).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
-
-  function attSend_(text, how) {
-    const att = attTyped_; if (!att) return;
-    aInfo_('Checking…', '');
-    google.script.run
-      .withSuccessHandler(res => {
-        const pick = document.getElementById('aPick'); pick.innerHTML = '';
-        if (res && res.success) {
-          if (res.alreadyPresent) {
-            aInfo_(res.studentName + ' was already Present' + (res.previousCheckInTime ? ' (' + res.previousCheckInTime + ')' : ''), 'warn');
-          } else {
-            att.count++;
-            aInfo_('✓ ' + res.studentName + ' marked Present  (' + att.count + ' this session)', 'ok');
-          }
-          const inp = document.getElementById('aInput'); inp.value = ''; try { inp.focus(); } catch (e) {}
-        } else if (res && res.ambiguous) {
-          aInfo_(res.message, 'warn');
-          (res.matches || []).forEach(m => {
-            const b = document.createElement('button'); b.type = 'button';
-            b.textContent = (m.name || '') + ' · ' + m.enrollment;
-            b.onclick = () => attSend_(m.enrollment, 'exact');
-            pick.appendChild(b);
-          });
-        } else {
-          aInfo_((res && res.message) || 'Could not mark this student.', 'bad');
-        }
-      })
-      .withFailureHandler(err => { aInfo_('Error: ' + (err && err.message ? err.message : 'network problem') + ' — try again.', 'bad'); })
-      .volunteerCheckInStudent(att.sessionId, state.mobile, text, how);
-  }
-
-  let aTimer_ = null;
-  function aFind_() {
-    clearTimeout(aTimer_);
-    const raw = document.getElementById('aInput').value.trim();
-    if (aNorm_(raw).length < 3) { aInfo_('Type at least 3 characters of the enrollment number.', 'warn'); return; }
-    attSend_(raw, 'last');
-  }
-  function openAttTyped_(att) {
-    attTyped_ = att;
-    document.getElementById('aTitle').textContent = 'Attendance · ' + att.company;
-    document.getElementById('aPick').innerHTML = '';
-    document.getElementById('aInput').value = '';
-    aInfo_('Type the enrollment number (or its last 4 digits).', '');
-    attEl_.classList.add('show');
-    setTimeout(() => { try { document.getElementById('aInput').focus(); } catch (e) {} }, 50);
-  }
-  document.getElementById('aDone').onclick = () => { attEl_.classList.remove('show'); attTyped_ = null; };
-  document.getElementById('aFind').onclick = aFind_;
-  document.getElementById('aInput').addEventListener('keydown', e => { if (e.key === 'Enter') aFind_(); });
-  document.getElementById('aInput').addEventListener('input', () => {      // 4+ characters searches by itself
-    clearTimeout(aTimer_);
-    aTimer_ = setTimeout(() => { if (aNorm_(document.getElementById('aInput').value).length >= 4) aFind_(); }, 650);
-  });
-
   function wireBulkBar() {
     if (!state.markMode) {
       document.getElementById('modePresentBtn').onclick = () => enterMarkMode('Present');
@@ -2467,6 +2376,6 @@
   }
   bootRestore_();
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font:10px/1 sans-serif;color:#94a3b8;opacity:.7;pointer-events:none;z-index:1">build V-0512g</div>
+<div style="position:fixed;right:6px;bottom:4px;font:10px/1 sans-serif;color:#94a3b8;opacity:.7;pointer-events:none;z-index:1">build V-0512h</div>
 </body>
 </html>

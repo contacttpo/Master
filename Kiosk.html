@@ -144,6 +144,7 @@
   <div class="sInfo" id="sInfo">Point the camera at the student's registration QR.</div>
   <div class="sPick" id="sPick"></div>
   <div class="sManual"><input id="sLast" inputmode="numeric" placeholder="Or type last 4 digits of enrollment no." maxlength="20"><button id="sFind" type="button">Find</button></div>
+  <button type="button" id="sCapture" class="sPhoto" style="border:none;width:100%">📷 Capture a sharp still &amp; read it</button>
   <label class="sPhoto">📸 Not scanning? Take a photo of the QR<input type="file" id="sPhoto" accept="image/*" capture="environment" hidden></label>
   <div class="sRecent" id="sRecent"></div>
 </div>
@@ -510,6 +511,23 @@
     const r = window.jsQR(img.data, outW, outH, { inversionAttempts: inv });
     return r && r.data ? r.data : '';
   }
+  // Full-quality still from the LIVE camera (works on PCs, where the phone-style photo button cannot). Tries the camera's
+  // own photo mode (much sharper / higher resolution than the preview), else grabs the biggest frame it can.
+  async function liveStillBlob_(stream, video) {
+    const track = stream && stream.getVideoTracks && stream.getVideoTracks()[0];
+    if (track && 'ImageCapture' in window) {
+      try { const ic = new ImageCapture(track); return await ic.takePhoto(); } catch (e) {}
+      try {
+        const bmp = await new ImageCapture(track).grabFrame();
+        const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
+        return await new Promise(res => c.toBlob(res, 'image/png'));
+      } catch (e) {}
+    }
+    const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
+    c.getContext('2d').drawImage(video, 0, 0);
+    return await new Promise(res => c.toBlob(res, 'image/png'));
+  }
+
   // Photo fallback: the phone's own camera takes a sharp still, which reads far better than a live video frame.
   async function qrFromPhoto_(file) {
     const url = URL.createObjectURL(file);
@@ -551,8 +569,9 @@
     const video = document.getElementById('sVideo');
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Camera not available here (needs https, opened in the browser)');
-      scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
       video.srcObject = scanStream; await video.play();
+      try { await scanStream.getVideoTracks()[0].applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (e) {}   // keep a close-up QR in focus
       let native = false;
       if ('BarcodeDetector' in window) {
         try {
@@ -617,6 +636,17 @@
     sendCheckIn(q, 'last');
   };
   document.getElementById('sLast').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('sFind').click(); });
+  document.getElementById('sCapture').addEventListener('click', async () => {
+    const video = document.getElementById('sVideo');
+    if (!scanStream || !video || !video.videoWidth) { sInfo('Start the camera first, then hold the QR steady and tap again.', 'warn'); return; }
+    sInfo('Capturing a sharp still…', 'busy');
+    try {
+      const blob = await liveStillBlob_(scanStream, video);
+      const text = blob ? await qrFromPhoto_(blob) : '';
+      if (text) { delete seen[String(text).trim()]; onCode(text); }
+      else sInfo('Could not read a QR in that still. Hold the QR steady, fill more of the picture, and tap again.', 'bad');
+    } catch (err) { sInfo('Could not capture a still — try the photo button or type the digits.', 'bad'); }
+  });
   document.getElementById('sPhoto').addEventListener('change', async e => {
     const f = e.target.files && e.target.files[0]; e.target.value = '';
     if (!f) return;
@@ -637,6 +667,6 @@
     }, 650);
   });
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font:10px/1 sans-serif;color:#94a3b8;opacity:.7;pointer-events:none;z-index:1">build K-0512e</div>
+<div style="position:fixed;right:6px;bottom:4px;font:10px/1 sans-serif;color:#94a3b8;opacity:.7;pointer-events:none;z-index:1">build K-0512f</div>
 </body>
 </html>

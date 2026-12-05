@@ -509,36 +509,54 @@
     const video = document.getElementById('sVideo');
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Camera not available here (needs https, opened in the browser)');
-      scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
       video.srcObject = scanStream; await video.play();
       let native = false;
       if ('BarcodeDetector' in window) {
         try {
           const fm = await BarcodeDetector.getSupportedFormats();
-          const want = ['qr_code'].filter(f => fm.indexOf(f) !== -1);
-          if (want.length) { scanDetector = new BarcodeDetector({ formats: want }); native = true; }
+          if (fm.indexOf('qr_code') !== -1) { scanDetector = new BarcodeDetector({ formats: ['qr_code'] }); native = true; }
         } catch (e) {}
       }
-      if (!native) await loadJsQR();
+      // The built-in reader is fast but not on every phone and can stall, so the software reader (jsQR) is loaded too.
+      let jsqrReady = !!window.jsQR;
+      if (!jsqrReady) loadJsQR().then(() => { jsqrReady = true; }).catch(() => { if (!native) sInfo('Scanner library could not load (check internet / ad-blocker). Type the last digits below instead.', 'bad'); });
+      if (!native) { try { await loadJsQR(); jsqrReady = true; } catch (e) {} }
       const canvas = document.createElement('canvas'), cx = canvas.getContext('2d', { willReadFrequently: true });
-      let busy = false, lastRun = 0;
+      let busy = false, lastRun = 0, nativeFails = 0, hadRead = false, lastHint = 0;
+      const t0 = Date.now();
+      const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
       const tick = async (ts) => {
         if (!scanStream) return;
         scanRaf = requestAnimationFrame(tick);
         if (busy || ts - lastRun < 140 || video.readyState < 2) return;
         busy = true; lastRun = ts;
         try {
+          let found = '';
           if (native) {
-            const codes = await scanDetector.detect(video);
-            if (codes && codes.length) onCode(codes[0].rawValue);
-          } else {
+            try {
+              const codes = await withTimeout(scanDetector.detect(video), 1200);
+              if (codes && codes.length) found = codes[0].rawValue;
+            } catch (e) { if (++nativeFails >= 3) native = false; }
+          }
+          if (!found && jsqrReady && window.jsQR) {
             const w = video.videoWidth, h = video.videoHeight;
             if (w && h) {
-              const k = Math.min(1, 640 / w); canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+              const k = Math.min(1, 800 / w); canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
               cx.drawImage(video, 0, 0, canvas.width, canvas.height);
               const img = cx.getImageData(0, 0, canvas.width, canvas.height);
-              const r = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
-              if (r && r.data) onCode(r.data);
+              const r = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+              if (r && r.data) found = r.data;
+            }
+          }
+          if (found) { hadRead = true; onCode(found); }
+          else if (!hadRead && Date.now() - lastHint > 2000) {
+            lastHint = Date.now();
+            const el = document.getElementById('sInfo');
+            if (el && el.className.trim() === 'sInfo') {
+              const secs = Math.round((Date.now() - t0) / 1000);
+              el.textContent = secs < 6 ? 'Camera on — looking for a QR code…'
+                : 'Still looking (' + secs + 's). Hold the phone 15–25 cm away, turn its brightness up, avoid glare — or type the last digits below.';
             }
           }
         } catch (e) {}

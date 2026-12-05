@@ -1301,14 +1301,11 @@
           warnEl.textContent = res.warning;
           warnEl.classList.remove('hidden');
         }
-        // Attendance QR: holds only the enrollment number, so the volunteer scanner can match the student.
-        renderAttendanceQr_(res.qrPayload || enrollment, successName, companyName);
         stopCountdown();
         show('successState');
         // If this drive has an online test, swap in the congratulations message + test button.
         if (formConfig && formConfig.hasTest) {
-          const qrWasShown = document.getElementById('qrNote').style.display === 'block';
-          loadTestAccess_(enrollment, { ticket: res.testTicket || '' }, () => { if (qrWasShown) document.getElementById('qrNote').style.display = 'block'; }, null, null);
+          loadTestAccess_(enrollment, { ticket: res.testTicket || '' }, null, null, null);
         }
       })
       .withFailureHandler(err => {
@@ -1320,6 +1317,6 @@
       .submitRegistrationForm(companyName, enrollment, fieldValues, cvFile);
   });
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font:10px/1 sans-serif;color:#94a3b8;opacity:.7;pointer-events:none;z-index:1">build R-0512c</div>
+<div style="position:fixed;right:6px;bottom:4px;font:10px/1 sans-serif;color:#94a3b8;opacity:.7;pointer-events:none;z-index:1">build R-0512d</div>
 </body>
 </html>

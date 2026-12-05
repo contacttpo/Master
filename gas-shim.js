@@ -86,6 +86,7 @@
     getBranchViewFilters: 1, getGlobalSelectionSummary: 1, getPlacementRate: 1,
     getPackageAnalytics: 1, getTopPackageStudents: 1,
     getHRData: 1, getCrmCompanyIndex: 1,   // CRM opens instantly from the device copy, then refreshes quietly
+    getCompaniesAndRoundsForVolunteerAdmin: 1, getVolunteerPool: 1, getRoundVolunteerAssignments: 1,   // Volunteer Manager opens instantly, then refreshes
     getRegisteredStudentEditFields: 1   // read on every Students window (3-6 s each); the form fields rarely change
   };
   var INSTANT_MAX_AGE = 24 * 3600 * 1000;

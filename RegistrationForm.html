@@ -166,6 +166,13 @@
   .medallion { background: linear-gradient(135deg, #21314e, #246498); box-shadow: 0 6px 16px -4px rgba(33,49,78,.55); }
   h1 { color: #21314e; }
   .jd-btn { border-color: #f6cfae; color: #9c470e; }
+  .review-title { margin: 0 0 14px; }
+  .review-list { margin: 14px 0; }
+  .review-row { padding: 9px 0; border-bottom: 1px solid #e5e7eb; }
+  .review-label { font-size: 12.5px; color: var(--muted); }
+  .review-value { font-size: 16px; font-weight: 700; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .review-value.empty { color: #b45309; }
+  #reviewEditBtn { background: #fff; color: #1f2937; border: 1px solid #cbd5e1; box-shadow: none; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -273,10 +280,18 @@
         </div>
 
         <div class="err" id="formErr" style="display:none;"></div>
-        <button type="submit" id="submitBtn">Submit Registration</button>
+        <button type="submit" id="submitBtn">Review &amp; Submit</button>
       </form>
     </div>
 
+
+    <div id="reviewState" class="hidden">
+      <h2 class="review-title">Check your details</h2>
+      <div class="field-hint">Please read every entry carefully before submitting.</div>
+      <div class="review-list" id="reviewList"></div>
+      <button type="button" id="reviewConfirmBtn">Confirm &amp; Submit</button>
+      <button type="button" id="reviewEditBtn">Edit details</button>
+    </div>
 
     <div id="successState" class="hidden">
       <div class="result ok">
@@ -307,14 +322,14 @@
   const DEFAULT_MAX_CV_BYTES = 5 * 1024 * 1024; // 5 MB fallback if server didn't send a limit
 
   function show(id) {
-    ['loadingState', 'errorState', 'closedState', 'notEligibleState', 'testVerifyState', 'enrollmentGate', 'formView', 'successState'].forEach(s => {
+    ['loadingState', 'errorState', 'closedState', 'notEligibleState', 'testVerifyState', 'enrollmentGate', 'formView', 'reviewState', 'successState'].forEach(s => {
       document.getElementById(s).classList.toggle('hidden', s !== id);
     });
     // The company header (logo/heading/JD link/countdown) sits alongside
     // both the enrollment gate and the full form, so it's on-screen the
     // whole time a company's registration link is open — not just once a
     // student is confirmed eligible.
-    document.getElementById('companyHeader').classList.toggle('hidden', id !== 'enrollmentGate' && id !== 'formView');
+    document.getElementById('companyHeader').classList.toggle('hidden', id !== 'enrollmentGate' && id !== 'formView' && id !== 'reviewState');
   }
 
   function showError(msg) {
@@ -491,7 +506,7 @@
   document.getElementById('closedLookupBtn').addEventListener('click', function () {
     const input = document.getElementById('closedEnrollment');
     const err = document.getElementById('closedLookupErr');
-    const en = input.value.replace(/\s/g, '').trim();
+    const en = input.value.replace(/\s/g, '').toUpperCase();
     err.style.display = 'none';
     if (!en) { err.textContent = 'Enter your enrollment number.'; err.style.display = 'block'; return; }
     const btn = this; btn.disabled = true; btn.textContent = 'Checking...';
@@ -1007,14 +1022,23 @@
   // Strip whitespace as the student types, so it's simply impossible to
   // check/submit an enrollment number with a space in it.
   gateEnrollmentInput.addEventListener('input', () => {
-    const withoutSpaces = gateEnrollmentInput.value.replace(/\s/g, '');
-    if (withoutSpaces !== gateEnrollmentInput.value) gateEnrollmentInput.value = withoutSpaces;
+    capitaliseEnrollment_(gateEnrollmentInput);
   });
+  document.getElementById('closedEnrollment').addEventListener('input', function () { capitaliseEnrollment_(this); });
+
+  // Removes spaces and converts to capitals without making the cursor jump.
+  function capitaliseEnrollment_(el) {
+    const clean = el.value.replace(/\s/g, '').toUpperCase();
+    if (clean === el.value) return;
+    const pos = el.value.slice(0, el.selectionStart).replace(/\s/g, '').length;
+    el.value = clean;
+    el.setSelectionRange(pos, pos);
+  }
 
   enrollmentGateForm.addEventListener('submit', function (e) {
     e.preventDefault();
     gateErr.style.display = 'none';
-    const enrollment = gateEnrollmentInput.value.trim();
+    const enrollment = gateEnrollmentInput.value.trim().toUpperCase();
     if (!enrollment) {
       gateErr.textContent = 'Enrollment number is required.';
       gateErr.style.display = 'block';
@@ -1079,6 +1103,47 @@
   const form = document.getElementById('regForm');
   const formErr = document.getElementById('formErr');
   const submitBtn = document.getElementById('submitBtn');
+
+  // ---------- Review screen shown before the final submission ----------
+  let reviewConfirmed = false;
+
+  function showReview_(enrollment, values, file) {
+    const list = document.getElementById('reviewList');
+    list.innerHTML = '';
+    function addRow(label, value) {
+      const row = document.createElement('div');
+      row.className = 'review-row';
+      const l = document.createElement('div');
+      l.className = 'review-label';
+      l.textContent = label;
+      const v = document.createElement('div');
+      v.className = 'review-value' + (value ? '' : ' empty');
+      v.textContent = value || 'Not filled';
+      row.appendChild(l);
+      row.appendChild(v);
+      list.appendChild(row);
+    }
+    addRow('Enrollment Number', enrollment);
+    formConfig.fields.concat(formConfig.customQuestions || []).forEach(q => {
+      const wrap = document.getElementById('fieldWrap_' + q.key);
+      if (wrap && wrap.classList.contains('hidden')) return;   // not applicable to the chosen course
+      let value = String(values[q.key] || '');
+      if (q.type === 'date') value = value.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3-$2-$1');
+      const label = wrap && wrap.querySelector('label');
+      addRow(label ? label.textContent.replace(/\s*(\*|\(minimum .*\))\s*$/, '') : q.label, value);
+    });
+    if (file) addRow('CV file', file.name);
+    show('reviewState');
+    window.scrollTo(0, 0);
+  }
+
+  document.getElementById('reviewEditBtn').addEventListener('click', () => show('formView'));
+  document.getElementById('reviewConfirmBtn').addEventListener('click', () => {
+    reviewConfirmed = true;
+    show('formView');
+    form.requestSubmit();
+    reviewConfirmed = false;
+  });
 
   form.addEventListener('submit', async function (e) {
     e.preventDefault();
@@ -1174,6 +1239,8 @@
       return;
     }
 
+    const confirmed = reviewConfirmed;
+    reviewConfirmed = false;
     let cvFile = null;
     if (formConfig.includeCV) {
       const fileInput = document.getElementById('cvFile');
@@ -1189,6 +1256,7 @@
         formErr.style.display = 'block';
         return;
       }
+      if (!confirmed) { showReview_(enrollment, fieldValues, file); return; }
       submitBtn.disabled = true;
       submitBtn.textContent = 'Preparing file…';
       try {
@@ -1196,12 +1264,14 @@
         cvFile = { base64Data: base64Data, fileName: file.name, mimeType: file.type };
       } catch (readErr) {
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Submit Registration';
+        submitBtn.textContent = 'Review & Submit';
         formErr.textContent = readErr.message;
         formErr.style.display = 'block';
         return;
       }
     }
+
+    if (!confirmed) { showReview_(enrollment, fieldValues, null); return; }
 
     submitBtn.disabled = true;
     submitBtn.textContent = 'Submitting…';
@@ -1211,7 +1281,7 @@
         if (!res.success) {
           if (res.closed) { showClosed(res.message); return; }
           submitBtn.disabled = false;
-          submitBtn.textContent = 'Submit Registration';
+          submitBtn.textContent = 'Review & Submit';
           formErr.textContent = res.message || 'Could not submit your registration.';
           formErr.style.display = 'block';
           return;
@@ -1233,13 +1303,13 @@
       })
       .withFailureHandler(err => {
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Submit Registration';
+        submitBtn.textContent = 'Review & Submit';
         formErr.textContent = 'Error: ' + err.message;
         formErr.style.display = 'block';
       })
       .submitRegistrationForm(companyName, enrollment, fieldValues, cvFile);
   });
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font:10px/1 sans-serif;color:#94a3b8;opacity:.7;pointer-events:none;z-index:1">build R-0512e</div>
+<div style="position:fixed;right:6px;bottom:4px;font:10px/1 sans-serif;color:#94a3b8;opacity:.7;pointer-events:none;z-index:1">build R-0512f</div>
 </body>
 </html>

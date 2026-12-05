@@ -1741,7 +1741,7 @@
 
     <!-- ===================== VOLUNTEER MANAGER ===================== -->
     <section x-data="volunteerManager()" x-show="view === 'volunteers'" x-cloak class="fade-in"
-      x-init="$watch('view', v => { if (v === 'volunteers') { tab = 'assign'; loadCompanies(); loadPortalUrl(); loadVolunteerPool(); } })">
+      x-init="$watch('view', v => { if (v === 'volunteers') { tab = 'assign'; rememberCompanyOnOpen(); loadCompanies(); loadPortalUrl(); loadVolunteerPool(); } })">
       <div class="bg-white border border-slate-200 rounded-2xl shadow-sm flex flex-col overflow-hidden text-base">
                 <!-- Modal header -->
                 <div class="px-6 py-4 border-b border-slate-200">
@@ -12689,6 +12689,14 @@ function volunteerManager() {
       }
     },
 
+    // Start from the company used last time, so "Currently Assigned" loads at the same moment as the company list
+    // instead of waiting for it (on a phone each wait adds up).
+    rememberCompanyOnOpen() {
+      if (this.selCompany) return;
+      try { this.selCompany = localStorage.getItem('cpt_vm_company') || ''; } catch (e) {}
+      if (this.selCompany) this.loadAssignments();
+    },
+
     loadCompanies() {
       google.script.run
         .withSuccessHandler(res => {
@@ -12696,8 +12704,9 @@ function volunteerManager() {
           this.companies = res.companies;
           this.roundsByCompany = res.roundsByCompany;
           this.groupRoundsByCompany = res.groupRounds || {};
-          if (!this.selCompany && this.companies.length) this.selCompany = this.companies[0];
-          this.loadAssignments();
+          const had = this.selCompany;
+          if ((!this.selCompany || this.companies.indexOf(this.selCompany) === -1) && this.companies.length) this.selCompany = this.companies[0];
+          if (this.selCompany !== had || !this.assignments.length) this.loadAssignments();
         })
         .withFailureHandler(err => alert('Error: ' + err.message))
         .getCompaniesAndRoundsForVolunteerAdmin();
@@ -12779,6 +12788,7 @@ function volunteerManager() {
 
     loadAssignments() {
       if (!this.selCompany) { this.assignments = []; return; }
+      try { localStorage.setItem('cpt_vm_company', this.selCompany); } catch (e) {}
       google.script.run
         .withSuccessHandler(res => { this.assignments = res.success ? res.data : []; })
         .withFailureHandler(() => {})

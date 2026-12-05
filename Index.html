@@ -2438,6 +2438,7 @@
           <div>
             <div class="flex flex-wrap gap-2 mb-4">
               <span class="bg-slate-100 text-slate-600 text-xs font-bold px-2.5 py-1 rounded-full" x-text="'Pending ' + driveBoardCounts.Pending"></span>
+              <span class="bg-teal-100 text-teal-700 text-xs font-bold px-2.5 py-1 rounded-full" x-text="'Present ' + driveBoardCounts.Present"></span>
               <span class="bg-sky-100 text-sky-700 text-xs font-bold px-2.5 py-1 rounded-full" x-text="'Appeared ' + driveBoardCounts.Appeared"></span>
               <span class="bg-amber-100 text-amber-700 text-xs font-bold px-2.5 py-1 rounded-full" x-text="'Shortlisted ' + driveBoardCounts.Shortlisted"></span>
               <span class="bg-red-100 text-red-700 text-xs font-bold px-2.5 py-1 rounded-full" x-text="'Rejected ' + driveBoardCounts.Rejected"></span>
@@ -4111,12 +4112,13 @@
                       </div>
                     </div>
 
-                    <!-- Private test link: e-mailed to registered students at a set time. Never shown on the registration form. -->
+                    <!-- Private online-test link: shown to registered students on the registration page, only at the set time. Never part of the registration link or form. -->
                     <div class="mt-6 pt-5 border-t border-slate-100">
-                      <h4 class="text-sm font-semibold text-slate-700">Online test link by e-mail <span class="text-xs font-normal text-slate-400">— kept private, sent only to registered students</span></h4>
+                      <h4 class="text-sm font-semibold text-slate-700">Online test link <span class="text-xs font-normal text-slate-400">— kept private, shown only to registered students at the set time</span></h4>
                       <p class="text-xs text-slate-400 mt-1 mb-3">
-                        Paste the company's external test link. It is stored privately and is <b>not</b> part of the registration link or form.
-                        At the time you choose, every student registered for this company gets it by e-mail. Students who register later get it too, until the stop time.
+                        After a student registers they see a congratulations message with the test date/time and a “Start online test” button.
+                        The button works only at the time you set (checked on the server), and the link is never inside the registration link or form.
+                        Students can open their registration link again at test time to find the button.
                       </p>
                       <div x-show="ptl.loading" class="text-xs text-slate-400 mb-2">Loading…</div>
 
@@ -4124,57 +4126,50 @@
                       <input type="url" x-model="ptl.link" placeholder="https://..." autocomplete="off"
                         class="w-full mt-1 mb-3 border border-slate-300 rounded-lg px-3 py-2 text-sm">
 
-                      <label class="text-xs font-medium text-slate-500">E-mail subject (optional)</label>
-                      <input type="text" x-model="ptl.subject" placeholder="Online test link - {company} | Placement Cell, GGITS" autocomplete="off"
+                      <label class="text-xs font-medium text-slate-500">Test date &amp; time (shown to students)</label>
+                      <input type="text" x-model="ptl.testWhen" placeholder="e.g. 8 December 2026, 10:00 AM – 11:00 AM" autocomplete="off"
                         class="w-full mt-1 mb-3 border border-slate-300 rounded-lg px-3 py-2 text-sm">
 
-                      <label class="text-xs font-medium text-slate-500">Message in the e-mail (optional)</label>
-                      <textarea x-model="ptl.message" rows="3" placeholder="e.g. Test on 3 Dec, 10:00 AM – 11:00 AM. Use Chrome and keep your ID card ready. You can use {name} and {company}."
+                      <label class="text-xs font-medium text-slate-500">Message to students (optional)</label>
+                      <textarea x-model="ptl.message" rows="2" placeholder="e.g. Use Chrome on a laptop and keep your ID card ready."
                         class="w-full mt-1 mb-3 border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
 
-                      <div class="grid grid-cols-2 gap-3 mb-3">
+                      <div class="grid grid-cols-2 gap-3 mb-1">
                         <div>
-                          <label class="text-xs font-medium text-slate-500">Send the link at</label>
-                          <input type="datetime-local" x-model="ptl.sendAtLocal" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                          <label class="text-xs font-medium text-slate-500">Start button opens at</label>
+                          <input type="datetime-local" x-model="ptl.opensAtLocal" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
                         </div>
                         <div>
-                          <label class="text-xs font-medium text-slate-500">Stop sending after (optional)</label>
-                          <input type="datetime-local" x-model="ptl.stopAtLocal" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                          <label class="text-xs font-medium text-slate-500">Test window closes at (optional)</label>
+                          <input type="datetime-local" x-model="ptl.closesAtLocal" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
                         </div>
                       </div>
-                      <p class="text-xs text-slate-400 mb-3">Leave “Stop sending after” empty to stop automatically 3 days after the send time. Leave “Send the link at” empty to send only when you press “Send now”.</p>
+                      <p class="text-xs text-slate-400 mb-3">Leave “opens at” empty and the button works as soon as students register.</p>
 
                       <label class="flex items-center gap-2 mb-3 text-sm">
                         <input type="checkbox" x-model="ptl.isActive" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                        Sending is switched on
+                        Test is visible to registered students
                       </label>
 
                       <div class="flex gap-2 items-center flex-wrap">
                         <button @click="savePrivateTestLink()" :disabled="ptl.saving"
                           class="text-sm bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-700 hover:to-indigo-600 text-white font-medium px-4 py-2 rounded-lg disabled:opacity-50">
-                          <span x-text="ptl.saving ? 'Saving...' : 'Save & schedule'"></span>
+                          <span x-text="ptl.saving ? 'Saving...' : 'Save test link'"></span>
                         </button>
-                        <button @click="sendPrivateTestPreview()" :disabled="!ptl.saved || ptl.busy"
-                          class="text-sm border border-indigo-200 text-indigo-700 hover:bg-indigo-50 bg-white px-3 py-2 rounded-lg disabled:opacity-40">Send me a test e-mail</button>
-                        <button @click="sendPrivateTestNow()" :disabled="!ptl.saved || ptl.busy"
-                          class="text-sm border border-amber-300 text-amber-700 hover:bg-amber-50 bg-white px-3 py-2 rounded-lg disabled:opacity-40">Send now to everyone registered</button>
+                        <button @click="loadPrivateTestLink()" class="text-xs text-indigo-600 hover:underline">Refresh status</button>
                       </div>
-                      <p x-show="!ptl.saved" class="text-xs text-slate-400 mt-2">Save first — the test and “Send now” buttons use the saved link.</p>
 
                       <div x-show="ptl.stats" x-cloak class="mt-4 bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm">
-                        <div class="flex items-center justify-between gap-2 mb-1">
-                          <span class="font-medium text-slate-700" x-text="ptl.status || 'Not scheduled yet'"></span>
-                          <button @click="loadPrivateTestLink()" class="text-xs text-indigo-600 hover:underline">Refresh</button>
-                        </div>
-                        <p class="text-slate-500 text-xs" x-show="ptl.stats">
+                        <p class="font-medium text-slate-700"
+                           x-text="ptl.state === 'open' ? 'Open now — registered students can start the test'
+                                 : ptl.state === 'waiting' ? 'Scheduled — the Start button opens at the set time'
+                                 : ptl.state === 'closed' ? 'Closed — the test window has ended'
+                                 : 'Not visible to students yet'"></p>
+                        <p class="text-slate-500 text-xs mt-1">
                           <span x-text="(ptl.stats && ptl.stats.registered) + ' registered'"></span> ·
-                          <span x-text="(ptl.stats && ptl.stats.sent) + ' sent'"></span> ·
-                          <span x-text="(ptl.stats && ptl.stats.waiting) + ' waiting'"></span> ·
-                          <span x-text="(ptl.stats && ptl.stats.noEmail) + ' with no e-mail address'"></span> ·
-                          <span x-text="(ptl.stats && ptl.stats.failed) + ' failed'"></span>
-                          <span x-show="ptl.quota > 0"> · <span x-text="ptl.quota"></span> e-mails left today</span>
+                          <span x-text="(ptl.stats && ptl.stats.opened) + ' have opened the test'"></span>
                         </p>
-                        <p class="text-xs text-slate-400 mt-1">Every e-mail attempt is recorded in the “Test_Link_Sent” tab of the spreadsheet.</p>
+                        <p class="text-xs text-slate-400 mt-1">Who opened it, and when, is recorded in the “Test_Link_Views” tab of the spreadsheet.</p>
                       </div>
                     </div>
                   </div>
@@ -6501,7 +6496,7 @@ function app() {
     // (see closesAtLocalToIso_ / isoToClosesAtLocal_).
     regFormClosesAtLocal: '',
     regFormLink: '',
-    ptl: { loading: false, saving: false, busy: false, saved: false, link: '', subject: '', message: '', sendAtLocal: '', stopAtLocal: '', isActive: true, status: '', stats: null, quota: 0 },
+    ptl: { loading: false, saving: false, saved: false, link: '', testWhen: '', message: '', opensAtLocal: '', closesAtLocal: '', isActive: true, state: '', stats: null },
     // Three ad-hoc "Custom Question" slots on top of the fixed field
     // list — see defaultCustomQuestions_() in Code.gs. Each slot here
     // carries `optionsText` (a plain comma-separated string bound to the
@@ -7401,7 +7396,19 @@ function app() {
         })
         // pullFirst only on the first open (as the volunteer portal does);
         // background ticks skip the heavier catch-up work on the server.
-        .getVolunteerRoundBoard(this.driveBoard.Company_Name, this.driveBoard.Round_Name, !!firstOpen, null);
+        .getVolunteerRoundBoard(this.driveBoard.Company_Name, this.driveBoard.Round_Name, false, null);
+      // First open only: pull Present students / carry-forward AFTER the board is already on screen, then reload
+      // quietly if it changed anything (this used to run inside the board load and made opening take 10+ seconds).
+      if (firstOpen) {
+        const key = this.driveBoard.Company_Name + '||' + this.driveBoard.Round_Name;
+        google.script.run
+          .withSuccessHandler(res => {
+            if (res && res.success && res.changed && this.driveBoard &&
+                (this.driveBoard.Company_Name + '||' + this.driveBoard.Round_Name) === key) this.loadDriveBoard(true);
+          })
+          .withFailureHandler(() => {})
+          .syncVolunteerRoundOnOpen(this.driveBoard.Company_Name, this.driveBoard.Round_Name, '');
+      }
     },
 
     get filteredDriveBoardStudents() {
@@ -7412,13 +7419,13 @@ function app() {
         String(s.Student_Name || '').toLowerCase().includes(q));
     },
     get driveBoardCounts() {
-      const c = { Pending: 0, Appeared: 0, Shortlisted: 0, Rejected: 0, Selected: 0, Absent: 0 };
+      const c = { Pending: 0, Present: 0, Appeared: 0, Shortlisted: 0, Rejected: 0, Selected: 0, Absent: 0 };
       this.driveBoardStudents.forEach(s => {
         const r = (s.Result || '').trim();
         if (c[r] !== undefined) c[r]++; else c.Pending++;
       });
       // Appeared = everyone who turned up: awaiting decision + decided.
-      c.Appeared += c.Shortlisted + c.Rejected + c.Selected;
+      c.Appeared += c.Present + c.Shortlisted + c.Rejected + c.Selected;
       return c;
     },
     toggleDriveGroup(g) { this.driveBoardOpenGroups[g] = !this.driveBoardOpenGroups[g]; },
@@ -10329,24 +10336,25 @@ function app() {
       // Enrollment No. is the one thing a direct paste can break that
       // this can't safely work around — see the comment on
       // pullPresentStudentsIntoRound in Code.gs).
+      // The roster is shown straight away. The pull (which writes to the sheet and is the slow part) runs in the
+      // background and only reloads the list if it actually added someone.
+      this.loadRoundStudents();
       if (this.activeRoundIndex() === 0) {
         google.script.run
           .withSuccessHandler(res => {
             if (res.success) {
-              this.showToast('Pull ran: ' + res.count + ' added, ' + res.totalPresent + ' total Present found, ' + res.skippedNoEnrollment + ' skipped (no enrollment no.)');
+              if (res.count > 0 || res.skippedNoEnrollment > 0) {
+                this.showToast('Pull ran: ' + res.count + ' added, ' + res.totalPresent + ' total Present found, ' + res.skippedNoEnrollment + ' skipped (no enrollment no.)');
+              }
+              if (res.count > 0) { this.loadRoundStudents(); this.refreshRoundCounts(); }
             } else {
               this.showToast('Could not auto-pull Present students: ' + res.message, 'error');
             }
-            this.loadRoundStudents();
-            this.refreshRoundCounts();
           })
           .withFailureHandler(err => {
             this.showToast('Could not auto-pull Present students: ' + err.message, 'error');
-            this.loadRoundStudents();
           })
           .pullPresentStudentsIntoRoundFast(this.detail.company.Company_Name, roundName, this.adminToken);
-      } else {
-        this.loadRoundStudents();
       }
     },
 
@@ -11348,18 +11356,18 @@ function app() {
 
     loadPrivateTestLink() {
       const company = this.detail.company.Company_Name;
-      this.ptl = { loading: true, saving: false, busy: false, saved: false, link: '', subject: '', message: '', sendAtLocal: '', stopAtLocal: '', isActive: true, status: '', stats: null, quota: 0 };
+      this.ptl = { loading: true, saving: false, saved: false, link: '', testWhen: '', message: '', opensAtLocal: '', closesAtLocal: '', isActive: true, state: '', stats: null };
       google.script.run
         .withSuccessHandler(res => {
           if (res && res.success) {
-            this.ptl = { loading: false, saving: false, busy: false, saved: !!(res.found && res.link),
-              link: res.link || '', subject: res.subject || '', message: res.message || '',
-              sendAtLocal: this.isoToClosesAtLocal_(res.sendAt || ''), stopAtLocal: this.isoToClosesAtLocal_(res.stopAt || ''),
-              isActive: res.found ? res.isActive !== false : true, status: res.status || '', stats: res.stats || null, quota: res.quota || 0 };
+            this.ptl = { loading: false, saving: false, saved: !!(res.found && res.link),
+              link: res.link || '', testWhen: res.testWhen || '', message: res.message || '',
+              opensAtLocal: this.isoToClosesAtLocal_(res.opensAt || ''), closesAtLocal: this.isoToClosesAtLocal_(res.closesAt || ''),
+              isActive: res.found ? res.isActive !== false : true, state: res.state || '', stats: res.stats || null };
           } else { this.ptl.loading = false; }
         })
         .withFailureHandler(() => { this.ptl.loading = false; })      // optional section: stay quiet if it cannot load
-        .getTestMailPlan(company, this.adminToken);
+        .getTestPlan(company, this.adminToken);
     },
 
     savePrivateTestLink() {
@@ -11371,58 +11379,15 @@ function app() {
       google.script.run
         .withSuccessHandler(res => {
           this.ptl.saving = false;
-          if (res && res.success) {
-            this.showToast(res.triggerOk === false
-              ? 'Saved, but the automatic sender is not set up yet — ask the admin to run ot_setup_run once'
-              : 'Saved — the link will be e-mailed to registered students at the set time',
-              res.triggerOk === false ? 'error' : 'success');
-            this.loadPrivateTestLink();
-          } else this.showToast((res && res.message) || 'Could not save', 'error');
+          if (res && res.success) { this.showToast('Saved — registered students will see it on their registration page at the set time'); this.loadPrivateTestLink(); }
+          else this.showToast((res && res.message) || 'Could not save', 'error');
         })
-        .withFailureHandler(err => {
-          this.ptl.saving = false;
-          this.showToast('Error: ' + err.message, 'error');
-        })
-        .saveTestMailPlan(company, {
-          link: link, subject: this.ptl.subject, message: this.ptl.message,
-          sendAt: this.closesAtLocalToIso_(this.ptl.sendAtLocal), stopAt: this.closesAtLocalToIso_(this.ptl.stopAtLocal),
+        .withFailureHandler(err => { this.ptl.saving = false; this.showToast('Error: ' + err.message, 'error'); })
+        .saveTestPlan(company, {
+          link: link, testWhen: this.ptl.testWhen, message: this.ptl.message,
+          opensAt: this.closesAtLocalToIso_(this.ptl.opensAtLocal), closesAt: this.closesAtLocalToIso_(this.ptl.closesAtLocal),
           isActive: this.ptl.isActive
         }, this.adminToken);
-    },
-
-    sendPrivateTestPreview() {
-      const company = this.detail.company.Company_Name;
-      this.ptl.busy = true;
-      google.script.run
-        .withSuccessHandler(res => {
-          this.ptl.busy = false;
-          if (res && res.success) this.showToast('Test e-mail sent to ' + res.to);
-          else this.showToast((res && res.message) || 'Could not send the test e-mail', 'error');
-        })
-        .withFailureHandler(err => { this.ptl.busy = false; this.showToast('Error: ' + err.message, 'error'); })
-        .sendTestLinkPreview(company, this.adminToken);
-    },
-
-    sendPrivateTestNow() {
-      const company = this.detail.company.Company_Name;
-      const st = this.ptl.stats || {};
-      const n = st.waiting || 0;
-      if (!confirm('Send the test link now by e-mail to ' + n + ' registered student' + (n === 1 ? '' : 's') + ' who have not received it yet?')) return;
-      this.ptl.busy = true;
-      google.script.run
-        .withSuccessHandler(res => {
-          this.ptl.busy = false;
-          if (res && res.success) {
-            let msg = res.sent + ' e-mail' + (res.sent === 1 ? '' : 's') + ' sent';
-            if (res.failed) msg += ', ' + res.failed + ' failed';
-            if (res.noEmail) msg += ', ' + res.noEmail + ' have no e-mail address';
-            if (res.pending) msg += ' — the rest will go out automatically' + (res.quotaStopped ? ' (daily limit reached)' : '');
-            this.showToast(msg);
-            this.loadPrivateTestLink();
-          } else this.showToast((res && res.message) || 'Could not send', 'error');
-        })
-        .withFailureHandler(err => { this.ptl.busy = false; this.showToast('Error: ' + err.message, 'error'); })
-        .sendTestLinkNow(company, this.adminToken);
     },
 
     copyRegistrationFormLink() {

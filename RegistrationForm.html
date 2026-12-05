@@ -3,7 +3,6 @@
 <head>
 <base target="_top">
 <script src="/gas-shim.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
 <meta charset="UTF-8">
 <title>Registration Form</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -132,17 +131,6 @@
   .result h2 { font-family: 'Fraunces', serif; margin: 0 0 6px; font-size: 22px; color: var(--ink); }
   .result p { margin: 0; color: var(--muted); font-size: 14px; }
   .warn-note { margin-top: 14px; font-size: 12px; color: var(--gold); background: var(--gold-bg); padding: 10px 12px; border-radius: 10px; }
-  .qr-note { margin-top: 22px; }
-  .qr-wrap {
-    display: inline-block; background: #fff; border-radius: 16px; padding: 16px;
-    border: 1px solid var(--line, #e5e7eb); box-shadow: 0 6px 20px -10px rgba(0,0,0,.25);
-  }
-  .qr-wrap img { display: block; width: 240px; height: 240px; }
-  .qr-caption { margin-top: 10px; font-size: 12.5px; color: var(--muted); max-width: 320px; margin-left: auto; margin-right: auto; }
-  .qr-save-btn {
-    margin-top: 14px; display: inline-block; font-size: 13px; font-weight: 600; text-decoration: none;
-    padding: 10px 18px; border-radius: 10px; background: var(--teal, #178f6c); color: #fff;
-  }
   .hidden { display: none !important; }
   .pulse { animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
@@ -207,12 +195,12 @@
         <p id="closedText">This drive is no longer accepting registrations.</p>
       </div>
       <div id="closedLookup" class="lookup-box hidden">
-        <label for="closedEnrollment">Already registered? Enter your enrollment number and mobile digits to get your attendance QR code.</label>
+        <label for="closedEnrollment">Already registered? Enter your enrollment number and mobile digits to open your online test.</label>
         <input id="closedEnrollment" type="text" autocomplete="off" autocapitalize="characters" placeholder="e.g. 21CS1234">
         <label for="closedMobile" style="margin-top:10px;display:block;">Last 4 digits of your registered mobile number</label>
         <input id="closedMobile" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="e.g. 4821">
         <div class="err" id="closedLookupErr" style="display:none;"></div>
-        <button type="button" id="closedLookupBtn">Get my QR code</button>
+        <button type="button" id="closedLookupBtn">Open my test</button>
       </div>
     </div>
 
@@ -257,12 +245,14 @@
         <div class="result ok" style="margin-bottom:14px;">
           <div class="icon">✓</div>
           <h2>You are already registered</h2>
-          <p>To get your attendance QR code, confirm it is you.</p>
+          <p id="verifyIntro">To open your online test, confirm it is you.</p>
         </div>
+        <div id="verifyFields">
         <label for="verifyMobile">Last 4 digits of your registered mobile number <span class="req">*</span></label>
         <input id="verifyMobile" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="e.g. 4821">
         <div class="err" id="verifyErr" style="display:none;"></div>
-        <button type="submit" id="verifyBtn">Get my QR code</button>
+        <button type="submit" id="verifyBtn">Open my test</button>
+        </div>
         <div class="field-hint" style="margin-top:10px;"><a href="#" id="verifyBack">Use a different enrollment number</a></div>
       </form>
     </div>
@@ -300,15 +290,6 @@
           <div class="test-note" id="testNote"></div>
         </div>
         <p id="successWarn" class="warn-note hidden"></p>
-        <div class="qr-note" id="qrNote" style="display:none;">
-          <div class="qr-wrap">
-            <img id="successQrImg" alt="Your attendance QR code">
-          </div>
-          <p class="qr-caption">
-            Save this QR code to your phone and show it to the volunteer on drive day — they will scan it to mark your attendance. If saving does not work, take a screenshot.
-          </p>
-          <a id="qrDownloadLink" class="qr-save-btn" download="attendance-qr.png" href="#">Save QR to my phone</a>
-        </div>
       </div>
     </div>
   </div>
@@ -344,7 +325,8 @@
   function showClosed(msg) {
     stopCountdown();
     if (msg) document.getElementById('closedText').textContent = msg;
-    document.getElementById('closedLookup').classList.remove('hidden');   // a registered student can always get their QR back
+    // A registered student can still reach the online test after registration closes.
+    document.getElementById('closedLookup').classList.toggle('hidden', !!formConfig && formConfig.hasTest === false);
     show('closedState');
   }
 
@@ -398,56 +380,6 @@
   }
 
   // ---------- Online test panel (registered students only) ----------
-  // ---------- Attendance QR (drawn on this phone - nothing is sent to another website) ----------
-  function drawQrCard_(payload, name, company) {
-    const qr = qrcode(0, 'M');
-    qr.addData(String(payload));
-    qr.make();
-    const n = qr.getModuleCount(), W = 520, QR = 400, quiet = 4;
-    const cell = Math.floor(QR / (n + quiet * 2));
-    const size = cell * n, off = Math.floor((QR - size) / 2);
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = W;
-    const cx = cv.getContext('2d');
-    cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, W, W);
-    cx.fillStyle = '#000000';
-    const ox = Math.floor((W - QR) / 2) + off, oy = 10 + off;
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) cx.fillRect(ox + c * cell, oy + r * cell, cell, cell);
-    cx.textAlign = 'center'; cx.fillStyle = '#111827';
-    const fit = (txt, px, weight, y) => {
-      let f = px; cx.font = weight + ' ' + f + 'px sans-serif';
-      while (cx.measureText(txt).width > W - 40 && f > 12) { f -= 2; cx.font = weight + ' ' + f + 'px sans-serif'; }
-      cx.fillText(txt, W / 2, y);
-    };
-    fit(String(name || ''), 28, '700', 450);
-    fit(String(payload), 24, '600', 482);
-    cx.fillStyle = '#6b7280'; fit(String(company || '') + ' drive', 18, '500', 508);
-    return cv.toDataURL('image/png');
-  }
-
-  function renderAttendanceQr_(payload, name, company) {
-    if (!payload) return;
-    let url = '';
-    try { if (typeof qrcode === 'function') url = drawQrCard_(payload, name, company); } catch (e) { url = ''; }
-    if (!url) url = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=8&data=' + encodeURIComponent(String(payload));  // fallback
-    const img = document.getElementById('successQrImg'), dl = document.getElementById('qrDownloadLink');
-    img.src = url;
-    dl.href = url;
-    dl.setAttribute('download', 'attendance-qr-' + String(payload).replace(/[^A-Za-z0-9_-]/g, '') + '.png');
-    // iPhones save pictures through the share sheet ("Save Image"); everyone else gets a normal download.
-    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    dl.onclick = async function (ev) {
-      if (!ios || !navigator.canShare || url.indexOf('data:') !== 0) return;
-      ev.preventDefault();
-      try {
-        const blob = await (await fetch(url)).blob();
-        const file = new File([blob], 'attendance-qr.png', { type: 'image/png' });
-        if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'Attendance QR' });
-        else window.open(url, '_blank');
-      } catch (e) { /* cancelled */ }
-    };
-    document.getElementById('qrNote').style.display = 'block';
-  }
-
   let testTimerId = null;
   let testSkewMs = 0;       // server clock minus this device's clock, so a wrong phone clock can't unlock the test early
   let testEnrollment = '';
@@ -515,7 +447,6 @@
           renderTestBox_(r);
           stopCountdown();
           show('successState');
-          document.getElementById('qrNote').style.display = 'none';
           if (onShown) onShown(r);
         } else if (r && r.success && !r.configured) { if (onNone) onNone(); }
         else if (onError) onError((r && r.message) || 'Could not load your test details.', r || {});
@@ -524,27 +455,13 @@
       .getTestAccess(companyName, enrollment, testCred.mobile4, testCred.ticket);
   }
 
-  // Lost the QR? An already-registered student proves it with the last 4 digits of their registered mobile,
-  // and gets the QR (and online-test details, if this drive has a test). This never registers anyone.
-  function showMyPass_(en, mobile4, reset, onError) {
-    google.script.run
-      .withSuccessHandler(r => {
-        if (!r || !r.success) { reset(); onError((r && r.message) || 'Could not find your registration.'); return; }
-        stopCountdown();
-        document.getElementById('successTitle').textContent = 'You are registered';
-        const m = document.getElementById('successMessage');
-        m.textContent = (r.studentName ? r.studentName + ', ' : '') + 'here is your attendance QR code for the ' + companyName + ' drive.';
-        m.classList.remove('hidden');
-        document.getElementById('testBox').classList.add('hidden');
-        show('successState');
-        renderAttendanceQr_(r.qrPayload || en, r.studentName || '', companyName);
-        reset();
-        if (formConfig && formConfig.hasTest) {
-          loadTestAccess_(en, { mobile4: mobile4 }, () => { document.getElementById('qrNote').style.display = 'block'; }, null, null);
-        }
-      })
-      .withFailureHandler(err => { reset(); onError('Error: ' + err.message); })
-      .getMyAttendanceQr(companyName, en, mobile4);
+  // An already-registered student proves it with the last 4 digits of their registered mobile
+  // to open the online test. This never registers anyone.
+  function openMyTest_(en, mobile4, reset, onError) {
+    loadTestAccess_(en, { mobile4: mobile4 },
+      () => { document.getElementById('successTitle').textContent = 'You are registered'; reset(); },
+      () => { reset(); onError('There is no online test for your registration in this drive.'); },
+      msg => { reset(); onError(msg); });
   }
 
   // Second check for already-registered students: last 4 digits of the registered mobile number.
@@ -566,8 +483,8 @@
     err.style.display = 'none';
     if (mobile4.length !== 4) { err.textContent = 'Enter exactly 4 digits.'; err.style.display = 'block'; return; }
     btn.disabled = true; btn.textContent = 'Checking...';
-    const reset = () => { btn.disabled = false; btn.textContent = 'Get my QR code'; };
-    showMyPass_(verifyEnrollment, mobile4, reset, msg => { err.textContent = msg; err.style.display = 'block'; });
+    const reset = () => { btn.disabled = false; btn.textContent = 'Open my test'; };
+    openMyTest_(verifyEnrollment, mobile4, reset, msg => { err.textContent = msg; err.style.display = 'block'; });
   });
 
   // Closed-registration screen: registered students can still look up their test details.
@@ -578,10 +495,10 @@
     err.style.display = 'none';
     if (!en) { err.textContent = 'Enter your enrollment number.'; err.style.display = 'block'; return; }
     const btn = this; btn.disabled = true; btn.textContent = 'Checking...';
-    const reset = () => { btn.disabled = false; btn.textContent = 'Get my QR code'; };
+    const reset = () => { btn.disabled = false; btn.textContent = 'Open my test'; };
     const m4 = document.getElementById('closedMobile').value.replace(/\D/g, '');
     if (m4.length !== 4) { reset(); err.textContent = 'Enter exactly 4 digits.'; err.style.display = 'block'; return; }
-    showMyPass_(en, m4, reset, msg => { err.textContent = msg; err.style.display = 'block'; });
+    openMyTest_(en, m4, reset, msg => { err.textContent = msg; err.style.display = 'block'; });
   });
 
   if (!companyName) {
@@ -1115,6 +1032,12 @@
             verifyEnrollment = enrollment;
             document.getElementById('verifyMobile').value = '';
             document.getElementById('verifyErr').style.display = 'none';
+            // Mobile digits are only asked for when the drive has an online test.
+            const hasTest = !!(formConfig && formConfig.hasTest);
+            document.getElementById('verifyFields').classList.toggle('hidden', !hasTest);
+            document.getElementById('verifyIntro').textContent = hasTest
+              ? 'To open your online test, confirm it is you.'
+              : 'You have already registered for the ' + companyName + ' drive. Nothing more is needed.';
             show('testVerifyState');
             return;
           }
@@ -1317,6 +1240,6 @@
       .submitRegistrationForm(companyName, enrollment, fieldValues, cvFile);
   });
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font:10px/1 sans-serif;color:#94a3b8;opacity:.7;pointer-events:none;z-index:1">build R-0512d</div>
+<div style="position:fixed;right:6px;bottom:4px;font:10px/1 sans-serif;color:#94a3b8;opacity:.7;pointer-events:none;z-index:1">build R-0512e</div>
 </body>
 </html>

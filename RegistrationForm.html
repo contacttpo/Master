@@ -1111,7 +1111,7 @@
         gateSubmitBtn.textContent = 'Continue';
         if (!res.success) {
           if (res.closed) { showClosed(res.message); return; }
-          if (res.alreadyRegistered) {
+          if (res.alreadyRegistered || /already registered/i.test(String(res.message || ''))) {
             verifyEnrollment = enrollment;
             document.getElementById('verifyMobile').value = '';
             document.getElementById('verifyErr').style.display = 'none';
@@ -1320,5 +1320,6 @@
       .submitRegistrationForm(companyName, enrollment, fieldValues, cvFile);
   });
 </script>
+<div style="position:fixed;right:6px;bottom:4px;font:10px/1 sans-serif;color:#94a3b8;opacity:.7;pointer-events:none;z-index:1">build R-0512c</div>
 </body>
 </html>

@@ -207,12 +207,12 @@
         <p id="closedText">This drive is no longer accepting registrations.</p>
       </div>
       <div id="closedLookup" class="lookup-box hidden">
-        <label for="closedEnrollment">Already registered? Enter your enrollment number and mobile digits to see your online test details.</label>
+        <label for="closedEnrollment">Already registered? Enter your enrollment number and mobile digits to get your attendance QR code.</label>
         <input id="closedEnrollment" type="text" autocomplete="off" autocapitalize="characters" placeholder="e.g. 21CS1234">
         <label for="closedMobile" style="margin-top:10px;display:block;">Last 4 digits of your registered mobile number</label>
         <input id="closedMobile" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="e.g. 4821">
         <div class="err" id="closedLookupErr" style="display:none;"></div>
-        <button type="button" id="closedLookupBtn">View my test details</button>
+        <button type="button" id="closedLookupBtn">Get my QR code</button>
       </div>
     </div>
 
@@ -257,12 +257,12 @@
         <div class="result ok" style="margin-bottom:14px;">
           <div class="icon">✓</div>
           <h2>You are already registered</h2>
-          <p>To see your online test details, confirm it is you.</p>
+          <p>To get your attendance QR code, confirm it is you.</p>
         </div>
         <label for="verifyMobile">Last 4 digits of your registered mobile number <span class="req">*</span></label>
         <input id="verifyMobile" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="e.g. 4821">
         <div class="err" id="verifyErr" style="display:none;"></div>
-        <button type="submit" id="verifyBtn">Show my test details</button>
+        <button type="submit" id="verifyBtn">Get my QR code</button>
         <div class="field-hint" style="margin-top:10px;"><a href="#" id="verifyBack">Use a different enrollment number</a></div>
       </form>
     </div>
@@ -344,7 +344,7 @@
   function showClosed(msg) {
     stopCountdown();
     if (msg) document.getElementById('closedText').textContent = msg;
-    document.getElementById('closedLookup').classList.toggle('hidden', !(formConfig && formConfig.hasTest));
+    document.getElementById('closedLookup').classList.remove('hidden');   // a registered student can always get their QR back
     show('closedState');
   }
 
@@ -524,6 +524,29 @@
       .getTestAccess(companyName, enrollment, testCred.mobile4, testCred.ticket);
   }
 
+  // Lost the QR? An already-registered student proves it with the last 4 digits of their registered mobile,
+  // and gets the QR (and online-test details, if this drive has a test). This never registers anyone.
+  function showMyPass_(en, mobile4, reset, onError) {
+    google.script.run
+      .withSuccessHandler(r => {
+        if (!r || !r.success) { reset(); onError((r && r.message) || 'Could not find your registration.'); return; }
+        stopCountdown();
+        document.getElementById('successTitle').textContent = 'You are registered';
+        const m = document.getElementById('successMessage');
+        m.textContent = (r.studentName ? r.studentName + ', ' : '') + 'here is your attendance QR code for the ' + companyName + ' drive.';
+        m.classList.remove('hidden');
+        document.getElementById('testBox').classList.add('hidden');
+        show('successState');
+        renderAttendanceQr_(r.qrPayload || en, r.studentName || '', companyName);
+        reset();
+        if (formConfig && formConfig.hasTest) {
+          loadTestAccess_(en, { mobile4: mobile4 }, () => { document.getElementById('qrNote').style.display = 'block'; }, null, null);
+        }
+      })
+      .withFailureHandler(err => { reset(); onError('Error: ' + err.message); })
+      .getMyAttendanceQr(companyName, en, mobile4);
+  }
+
   // Second check for already-registered students: last 4 digits of the registered mobile number.
   let verifyEnrollment = '';
   document.getElementById('verifyMobile').addEventListener('input', function () {
@@ -543,10 +566,8 @@
     err.style.display = 'none';
     if (mobile4.length !== 4) { err.textContent = 'Enter exactly 4 digits.'; err.style.display = 'block'; return; }
     btn.disabled = true; btn.textContent = 'Checking...';
-    const reset = () => { btn.disabled = false; btn.textContent = 'Show my test details'; };
-    loadTestAccess_(verifyEnrollment, { mobile4: mobile4 }, reset,
-      () => { reset(); err.textContent = 'There is no online test set up for this drive.'; err.style.display = 'block'; },
-      msg => { reset(); err.textContent = msg; err.style.display = 'block'; });
+    const reset = () => { btn.disabled = false; btn.textContent = 'Get my QR code'; };
+    showMyPass_(verifyEnrollment, mobile4, reset, msg => { err.textContent = msg; err.style.display = 'block'; });
   });
 
   // Closed-registration screen: registered students can still look up their test details.
@@ -557,10 +578,10 @@
     err.style.display = 'none';
     if (!en) { err.textContent = 'Enter your enrollment number.'; err.style.display = 'block'; return; }
     const btn = this; btn.disabled = true; btn.textContent = 'Checking...';
-    const reset = () => { btn.disabled = false; btn.textContent = 'View my test details'; };
-    loadTestAccess_(en, { mobile4: document.getElementById('closedMobile').value.replace(/\D/g, '') }, reset,
-      () => { reset(); err.textContent = 'There is no online test set up for this drive.'; err.style.display = 'block'; },
-      msg => { reset(); err.textContent = msg; err.style.display = 'block'; });
+    const reset = () => { btn.disabled = false; btn.textContent = 'Get my QR code'; };
+    const m4 = document.getElementById('closedMobile').value.replace(/\D/g, '');
+    if (m4.length !== 4) { reset(); err.textContent = 'Enter exactly 4 digits.'; err.style.display = 'block'; return; }
+    showMyPass_(en, m4, reset, msg => { err.textContent = msg; err.style.display = 'block'; });
   });
 
   if (!companyName) {
@@ -1090,7 +1111,7 @@
         gateSubmitBtn.textContent = 'Continue';
         if (!res.success) {
           if (res.closed) { showClosed(res.message); return; }
-          if (res.alreadyRegistered && formConfig && formConfig.hasTest) {
+          if (res.alreadyRegistered) {
             verifyEnrollment = enrollment;
             document.getElementById('verifyMobile').value = '';
             document.getElementById('verifyErr').style.display = 'none';

@@ -82,6 +82,7 @@
   #scanOv .sPick button { display: block; width: 100%; text-align: left; margin-top: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #f1f5f9; font-size: 14px; }
   #scanOv .sManual { display: flex; gap: 8px; }
   #scanOv .sManual input { flex: 1; min-width: 0; padding: 12px; font-size: 16px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #f1f5f9; }
+  #scanOv .sPhoto { display: block; text-align: center; background: #0d9488; color: #fff; border-radius: 10px; padding: 11px; font-weight: 700; font-size: 14px; }
   #scanOv .sManual button { padding: 0 16px; border-radius: 10px; border: none; background: #0d9488; color: #fff; font-weight: 700; }
   #scanOv .sRecent { flex: 1; overflow: auto; font-size: 13px; color: #94a3b8; text-align: left; }
   #scanOv .sRecent div { padding: 5px 2px; border-top: 1px solid #1e293b; }
@@ -143,6 +144,7 @@
   <div class="sInfo" id="sInfo">Point the camera at the student's registration QR.</div>
   <div class="sPick" id="sPick"></div>
   <div class="sManual"><input id="sLast" inputmode="numeric" placeholder="Or type last 4 digits of enrollment no." maxlength="20"><button id="sFind" type="button">Find</button></div>
+  <label class="sPhoto">📸 Not scanning? Take a photo of the QR<input type="file" id="sPhoto" accept="image/*" capture="environment" hidden></label>
   <div class="sRecent" id="sRecent"></div>
 </div>
 
@@ -490,6 +492,42 @@
     sendCheckIn(text, 'scan');
   }
 
+  // Reads a QR from a video frame or a still image. Real-world pictures (small, tilted, slightly blurry, noisy) often fail
+  // at full size, so each frame is tried a different way in turn: shrunk, centre-crop zoomed, zoomed, and full size.
+  function qrTry_(src, sw, sh, strat, cv, cx) {
+    let sx = 0, sy = 0, cw = sw, ch = sh, outW, blur = false, inv = 'dontInvert';
+    if (strat === 0) outW = Math.max(320, Math.round(sw / 2));
+    else if (strat === 1) { sx = sw * 0.2; sy = sh * 0.2; cw = sw * 0.6; ch = sh * 0.6; outW = Math.min(1280, Math.round(cw * 2)); blur = true; }
+    else if (strat === 2) outW = Math.min(1280, sw * 2);
+    else { outW = Math.min(800, sw); inv = 'attemptBoth'; }
+    const outH = Math.max(1, Math.round(outW * ch / cw));
+    cv.width = outW; cv.height = outH;
+    cx.imageSmoothingQuality = 'high';
+    try { cx.filter = blur ? 'blur(1px)' : 'none'; } catch (e) {}
+    cx.drawImage(src, sx, sy, cw, ch, 0, 0, outW, outH);
+    try { cx.filter = 'none'; } catch (e) {}
+    const img = cx.getImageData(0, 0, outW, outH);
+    const r = window.jsQR(img.data, outW, outH, { inversionAttempts: inv });
+    return r && r.data ? r.data : '';
+  }
+  // Photo fallback: the phone's own camera takes a sharp still, which reads far better than a live video frame.
+  async function qrFromPhoto_(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image(); img.src = url; await img.decode();
+      const k = Math.min(1, 1600 / img.naturalWidth);
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      let text = '';
+      if ('BarcodeDetector' in window) { try { const r = await new BarcodeDetector({ formats: ['qr_code'] }).detect(c); if (r && r.length) text = r[0].rawValue; } catch (e) {} }
+      if (!text) {
+        await loadJsQR().catch(() => {});
+        if (window.jsQR) { const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true }); for (const st of [3, 0, 2, 1]) { text = qrTry_(c, c.width, c.height, st, cv, cx); if (text) break; } }
+      }
+      return text;
+    } finally { URL.revokeObjectURL(url); }
+  }
+
   // The QR reader library is NOT part of the page (keeps the page light and quick to open on a phone).
   // It is fetched only when someone opens the scanner: first from this site (/jsqr.min.js), then from a CDN.
   function loadJsQR() {
@@ -527,7 +565,7 @@
       if (!jsqrReady) loadJsQR().then(() => { jsqrReady = true; }).catch(() => { if (!native) sInfo('Scanner library could not load (check internet / ad-blocker). Type the last digits below instead.', 'bad'); });
       if (!native) { try { await loadJsQR(); jsqrReady = true; } catch (e) {} }
       const canvas = document.createElement('canvas'), cx = canvas.getContext('2d', { willReadFrequently: true });
-      let busy = false, lastRun = 0, nativeFails = 0, hadRead = false, lastHint = 0;
+      let busy = false, lastRun = 0, nativeFails = 0, hadRead = false, lastHint = 0, frameNo = 0;
       const t0 = Date.now();
       const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
       const tick = async (ts) => {
@@ -545,13 +583,7 @@
           }
           if (!found && jsqrReady && window.jsQR) {
             const w = video.videoWidth, h = video.videoHeight;
-            if (w && h) {
-              const k = Math.min(1, 800 / w); canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
-              cx.drawImage(video, 0, 0, canvas.width, canvas.height);
-              const img = cx.getImageData(0, 0, canvas.width, canvas.height);
-              const r = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
-              if (r && r.data) found = r.data;
-            }
+            if (w && h) found = qrTry_(video, w, h, [0, 1, 2, 3][frameNo++ % 4], canvas, cx);
           }
           if (found) { hadRead = true; onCode(found); }
           else if (!hadRead && Date.now() - lastHint > 2000) {
@@ -585,6 +617,16 @@
     sendCheckIn(q, 'last');
   };
   document.getElementById('sLast').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('sFind').click(); });
+  document.getElementById('sPhoto').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    sInfo('Reading the photo…', 'busy');
+    try {
+      const text = await qrFromPhoto_(f);
+      if (text) { delete seen[String(text).trim()]; onCode(text); }
+      else sInfo('No QR found in that photo. Retake it closer and straight-on, with the QR filling most of the picture.', 'bad');
+    } catch (err) { sInfo('Could not read that photo — try again.', 'bad'); }
+  });
   // typing 4+ characters searches by itself (no need to press Find)
   let typeTimer = null;
   document.getElementById('sLast').addEventListener('input', () => {
@@ -595,6 +637,6 @@
     }, 650);
   });
 </script>
-<div style="position:fixed;right:6px;bottom:4px;font:10px/1 sans-serif;color:#94a3b8;opacity:.7;pointer-events:none;z-index:1">build K-0512d</div>
+<div style="position:fixed;right:6px;bottom:4px;font:10px/1 sans-serif;color:#94a3b8;opacity:.7;pointer-events:none;z-index:1">build K-0512e</div>
 </body>
 </html>

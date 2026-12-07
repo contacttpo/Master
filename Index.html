@@ -6645,7 +6645,8 @@ function app() {
       { key: 'Category', label: 'Category' },
       { key: 'Package', label: 'Package' },
       { key: 'Mobile_No', label: 'Mobile No.' },
-      { key: 'Email_ID', label: 'Email ID' },
+      { key: 'Personal_Email', label: 'Personal Email' },
+      { key: 'College_Email_Resolved', label: 'College Email' },
       { key: 'Offer_Letter_URL', label: 'Offer Letter URL' }
     ],
     allStudentMasterFields: [
@@ -8321,7 +8322,11 @@ function app() {
           this.showToast('No students selected yet for this company', 'error');
           return;
         }
-        finish(this.detail.students);
+        // College Email = the row's own Email_ID, else the Students_Master college email.
+        // Personal Email is already on every row (see getCompanyDetails).
+        finish(this.detail.students.map(s => Object.assign({}, s, {
+          College_Email_Resolved: s.Email_ID || s.College_Email || ''
+        })));
       } else if (this.downloadModal.source === 'registered') {
         finish(this.filteredRegisteredStudents());
       } else if (this.downloadModal.source === 'round') {

@@ -3464,14 +3464,24 @@
           <div class="col-span-2">
             <div class="flex items-center justify-between mb-1">
               <label class="text-sm font-medium text-slate-600">Eligible Branches</label>
-              <div class="flex items-center gap-2" x-show="branchList.length > 0">
-                <button type="button" @click="companyForm.Eligible_Branches = branchList.join(', ')" class="text-xs text-indigo-600 hover:underline">Select all</button>
+              <div class="flex items-center gap-2">
+                <button type="button" @click="companyForm.Eligible_Branches = companyBranchChoices().join(', ')" class="text-xs text-indigo-600 hover:underline">Select all</button>
                 <span class="text-slate-300">|</span>
                 <button type="button" @click="companyForm.Eligible_Branches = ''" class="text-xs text-slate-400 hover:underline">Clear</button>
               </div>
             </div>
-            <div class="border border-slate-300 rounded-lg p-3 flex flex-wrap gap-x-4 gap-y-2" x-show="branchList.length > 0">
-              <template x-for="b in branchList" :key="b">
+            <!-- Quick select by Course: one click ticks / unticks every branch of that course -->
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+              <span class="text-xs text-slate-400">By course:</span>
+              <template x-for="c in regFormCourseOptions" :key="'cc-' + c">
+                <button type="button" @click="toggleEligibleCourse(c)"
+                  class="text-xs font-medium px-2.5 py-1 rounded-full border transition-colors"
+                  :class="courseFullySelected(c) ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'"
+                  x-text="c"></button>
+              </template>
+            </div>
+            <div class="border border-slate-300 rounded-lg p-3 flex flex-wrap gap-x-4 gap-y-2">
+              <template x-for="b in companyBranchChoices()" :key="b">
                 <label class="flex items-center gap-2 text-sm cursor-pointer">
                   <input type="checkbox" :value="b" @change="toggleEligibleBranch(b)" :checked="eligibleBranchesArray().includes(b)"
                     class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
@@ -3479,9 +3489,6 @@
                 </label>
               </template>
             </div>
-            <p class="text-xs text-slate-400 mt-1" x-show="branchList.length === 0">
-              No branches/courses found yet — they're picked up automatically once students exist in Students_Master.
-            </p>
           </div>
           <div class="col-span-2">
             <label class="text-sm font-medium text-slate-600">Criteria</label>
@@ -8591,6 +8598,32 @@ function app() {
     // field Code.gs and the rest of the app already read/write), so the
     // checkboxes here just parse/rebuild that string rather than needing a
     // separate array field or any backend change.
+    // Every branch the company form can offer: whatever the backend list has
+    // (Students_Master + course map) PLUS the built-in Course -> Branch map
+    // (so M.Tech.'s CS / Power System / Others are always selectable here,
+    // even before the backend list refreshes or a student exists with them).
+    companyBranchChoices() {
+      const set = {};
+      (this.branchList || []).forEach(b => { if (b) set[b] = true; });
+      Object.keys(this.regFormBranchOptionsByCourse || {}).forEach(c => {
+        (this.regFormBranchOptionsByCourse[c] || []).forEach(b => { set[b] = true; });
+      });
+      return Object.keys(set).sort();
+    },
+    courseFullySelected(course) {
+      const br = (this.regFormBranchOptionsByCourse || {})[course] || [];
+      if (!br.length) return false;
+      const have = this.eligibleBranchesArray();
+      return br.every(b => have.includes(b));
+    },
+    toggleEligibleCourse(course) {
+      const br = (this.regFormBranchOptionsByCourse || {})[course] || [];
+      if (!br.length) return;
+      let arr = this.eligibleBranchesArray();
+      if (this.courseFullySelected(course)) arr = arr.filter(b => !br.includes(b));
+      else br.forEach(b => { if (!arr.includes(b)) arr.push(b); });
+      this.companyForm.Eligible_Branches = arr.join(', ');
+    },
     eligibleBranchesArray() {
       return (this.companyForm.Eligible_Branches || '').split(',').map(s => s.trim()).filter(Boolean);
     },

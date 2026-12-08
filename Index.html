@@ -4976,9 +4976,9 @@
                         class="text-xs font-medium border border-indigo-200 text-indigo-700 hover:bg-indigo-50 bg-white px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors">
                         Copy Emails
                       </button>
-                      <button type="button" @click="downloadFilteredList()"
+                      <button type="button" @click="openDownloadModal('photolist')"
                         class="text-xs font-medium border border-slate-300 text-slate-600 hover:bg-slate-100 bg-white px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors">
-                        Download List (CSV)
+                        Download List
                       </button>
                     </div>
                   </div>
@@ -8269,6 +8269,13 @@ function app() {
         if (this.branchView.branches.length) filterBits.push(this.branchView.branches.join('+'));
         if (this.branchView.colleges.length) filterBits.push(this.branchView.colleges.join('+'));
         title = filterBits.length ? filterBits.join(' — ') : 'Branch View';
+      } else if (source === 'photolist') {
+        // The Pending / Submitted / All list in the Selected Students window —
+        // same picker as everywhere else, plus a Photo Status column.
+        fieldSet = this.selectedStudentFields.concat([{ key: 'Photo_Status_Label', label: 'Photo Status' }]);
+        defaultKeys = ['Enrollment_No', 'Student_Name', 'Branch', 'College', 'Mobile_No', 'Personal_Email', 'College_Email_Resolved', 'Photo_Status_Label'];
+        const flt = this.photoFilter === 'pending' ? 'Pending Photos' : (this.photoFilter === 'submitted' ? 'Submitted Photos' : 'All Students');
+        title = (this.detail.company ? this.detail.company.Company_Name : '') + ' — ' + flt;
       } else if (source === 'selected') {
         // Selected Students — same simple, company-independent field set for
         // every company (Enrollment/Name/Reference/Branch/College/Category/
@@ -8397,6 +8404,17 @@ function app() {
         // Personal Email is already on every row (see getCompanyDetails).
         finish(this.detail.students.map(s => Object.assign({}, s, {
           College_Email_Resolved: s.Email_ID || s.College_Email || ''
+        })));
+      } else if (this.downloadModal.source === 'photolist') {
+        const rows = this.filteredStudents();
+        if (rows.length === 0) {
+          this.downloadModal.exporting = false;
+          this.showToast('No students in this list', 'error');
+          return;
+        }
+        finish(rows.map(s => Object.assign({}, s, {
+          College_Email_Resolved: s.Email_ID || s.College_Email || '',
+          Photo_Status_Label: s.Photo_Status === 'Submitted' ? 'Submitted' : (s.Photo_Status === 'Requested' ? 'Pending' : 'Not requested')
         })));
       } else if (this.downloadModal.source === 'registered') {
         finish(this.filteredRegisteredStudents());
@@ -10110,27 +10128,6 @@ function app() {
       } else {
         fallback();
       }
-    },
-    downloadFilteredList() {
-      const rows = this.filteredStudents() || [];
-      if (!rows.length) { this.showToast('Nothing to download', 'error'); return; }
-      const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-      const head = ['S.No.', 'Student Name', 'Enrollment No.', 'Branch', 'College', 'Mobile No.', 'Personal Email', 'College Email', 'Photo Status'];
-      const lines = [head.map(q).join(',')];
-      rows.forEach((s, i) => {
-        lines.push([
-          i + 1, s.Student_Name, s.Enrollment_No, s.Branch, s.College, s.Mobile_No,
-          s.Personal_Email, (s.Email_ID || s.College_Email),
-          s.Photo_Status === 'Submitted' ? 'Submitted' : (s.Photo_Status === 'Requested' ? 'Pending' : 'Not requested')
-        ].map(q).join(','));
-      });
-      const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a');
-      const company = (this.detail.company && this.detail.company.Company_Name || 'company').replace(/[^\w\-]+/g, '_');
-      a.href = URL.createObjectURL(blob);
-      a.download = company + '_' + (this.photoFilter || 'all') + '_students.csv';
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     },
     askForPhoto() {
       if (!this.detail.company) return;

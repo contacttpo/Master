@@ -4857,6 +4857,17 @@
                       :class="photoFilter === 'submitted' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'">
                       Submitted <span x-text="'(' + photoSubmittedCount() + ')'"></span>
                     </button>
+                    <span class="mx-1 text-slate-300">|</span>
+                    <button @click="photoViewMode = 'cards'"
+                      class="text-xs font-medium px-2.5 py-1 rounded-full border transition-colors"
+                      :class="photoViewMode === 'cards' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'">
+                      Cards
+                    </button>
+                    <button @click="photoViewMode = 'list'"
+                      class="text-xs font-medium px-2.5 py-1 rounded-full border transition-colors"
+                      :class="photoViewMode === 'list' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'">
+                      List
+                    </button>
                   </div>
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
@@ -4880,7 +4891,7 @@
                 <p x-show="detail.students.length && filteredStudents().length === 0" class="text-center text-sm text-slate-400 py-8">
                   No students match this filter.
                 </p>
-                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div x-show="photoViewMode === 'cards'" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                   <template x-for="s in filteredStudents()" :key="s.Enrollment_No">
                     <div :id="'student-card-' + s.Enrollment_No"
                       class="rounded-xl border overflow-hidden flex flex-col transition-shadow"
@@ -4951,6 +4962,65 @@
                       </div>
                     </div>
                   </template>
+                </div>
+
+                <!-- List view (same filter: All / Pending / Submitted) -->
+                <div x-show="photoViewMode === 'list'" x-cloak class="overflow-x-auto">
+                  <div class="flex items-center justify-between gap-2 flex-wrap mb-3" x-show="filteredStudents().length > 0">
+                    <p class="text-xs text-slate-500">
+                      <span x-text="filteredStudents().length"></span> student(s) ·
+                      <span x-text="filteredStudents().filter(s => (s.Personal_Email || s.Email_ID)).length"></span> with an email
+                    </p>
+                    <div class="flex items-center gap-2">
+                      <button type="button" @click="copyFilteredEmails()"
+                        class="text-xs font-medium border border-indigo-200 text-indigo-700 hover:bg-indigo-50 bg-white px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors">
+                        Copy Emails
+                      </button>
+                      <button type="button" @click="downloadFilteredList()"
+                        class="text-xs font-medium border border-slate-300 text-slate-600 hover:bg-slate-100 bg-white px-3 py-1.5 rounded-lg whitespace-nowrap transition-colors">
+                        Download List (CSV)
+                      </button>
+                    </div>
+                  </div>
+                  <table class="w-full text-sm" x-show="filteredStudents().length > 0">
+                    <thead>
+                      <tr class="text-left text-xs text-slate-500 border-b border-slate-200">
+                        <th class="py-2 pr-3 font-medium">S.No.</th>
+                        <th class="py-2 pr-3 font-medium">Name</th>
+                        <th class="py-2 pr-3 font-medium">Enrollment No.</th>
+                        <th class="py-2 pr-3 font-medium">Branch</th>
+                        <th class="py-2 pr-3 font-medium">College</th>
+                        <th class="py-2 pr-3 font-medium">Mobile No.</th>
+                        <th class="py-2 pr-3 font-medium">Email</th>
+                        <th class="py-2 pr-3 font-medium">Photo</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <template x-for="(s, i) in filteredStudents()" :key="'row-' + s.Enrollment_No">
+                        <tr class="border-b border-slate-100 hover:bg-slate-50">
+                          <td class="py-2 pr-3 text-slate-500" x-text="i + 1"></td>
+                          <td class="py-2 pr-3 font-medium text-slate-800" x-text="s.Student_Name || '(no name)'"></td>
+                          <td class="py-2 pr-3 text-slate-600" x-text="s.Enrollment_No"></td>
+                          <td class="py-2 pr-3 text-slate-600" x-text="s.Branch || '—'"></td>
+                          <td class="py-2 pr-3 text-slate-600" x-text="s.College || '—'"></td>
+                          <td class="py-2 pr-3 text-slate-600" x-text="s.Mobile_No || '—'"></td>
+                          <td class="py-2 pr-3 text-slate-600" :title="s.Personal_Email || s.Email_ID" x-text="s.Personal_Email || s.Email_ID || '—'"></td>
+                          <td class="py-2 pr-3 whitespace-nowrap">
+                            <template x-if="s.Photo_Status === 'Submitted'">
+                              <button type="button" @click="openStudentPhoto(s)" class="text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2.5 py-0.5 text-xs font-medium hover:underline">Submitted &#10003;</button>
+                            </template>
+                            <template x-if="s.Photo_Status !== 'Submitted'">
+                              <button @click="askForPhotoSingle(s)" :disabled="askingForPhotoFor === s.Enrollment_No"
+                                class="text-xs font-medium rounded-full px-2.5 py-0.5 border transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                :class="s.Photo_Status === 'Requested' ? 'text-amber-700 bg-amber-50 border-amber-200 hover:bg-amber-100' : 'text-slate-500 bg-slate-50 border-slate-200 hover:bg-slate-100'">
+                                <span x-text="askingForPhotoFor === s.Enrollment_No ? 'Sending...' : (s.Photo_Status === 'Requested' ? 'Pending · Remind' : 'Ask for Photo')"></span>
+                              </button>
+                            </template>
+                          </td>
+                        </tr>
+                      </template>
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>
@@ -6425,6 +6495,7 @@ function app() {
     askingForPhotoFor: null, // Enrollment_No currently being emailed individually, or null
     downloadingPhotos: false,
     photoFilter: 'all', // 'all' | 'pending' | 'submitted' — filters the Selected Students grid
+    photoViewMode: 'cards', // 'cards' | 'list' — how the Selected Students modal shows the filtered students
     finalMailUploading: false,
     companyListUploading: false,
     processPhotoUploading: false,
@@ -10014,6 +10085,52 @@ function app() {
       if (this.photoFilter === 'submitted') return students.filter(s => s.Photo_Status === 'Submitted');
       if (this.photoFilter === 'pending') return students.filter(s => s.Photo_Status !== 'Submitted');
       return students;
+    },
+    // Emails of whatever the Selected Students modal is currently filtered to
+    // (All / Pending / Submitted). Personal email first, college email as fallback.
+    copyFilteredEmails() {
+      const seen = {};
+      const emails = [];
+      (this.filteredStudents() || []).forEach(s => {
+        const e = String(s.Personal_Email || s.Email_ID || '').trim();
+        if (e && !seen[e.toLowerCase()]) { seen[e.toLowerCase()] = true; emails.push(e); }
+      });
+      if (!emails.length) { this.showToast('No email IDs in this list', 'error'); return; }
+      const text = emails.join(', ');
+      const done = () => this.showToast(emails.length + ' email ID(s) copied', 'success');
+      const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) { this.showToast('Could not copy — please select and copy manually', 'error'); }
+        document.body.removeChild(ta);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else {
+        fallback();
+      }
+    },
+    downloadFilteredList() {
+      const rows = this.filteredStudents() || [];
+      if (!rows.length) { this.showToast('Nothing to download', 'error'); return; }
+      const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const head = ['S.No.', 'Student Name', 'Enrollment No.', 'Branch', 'College', 'Mobile No.', 'Personal Email', 'College Email', 'Photo Status'];
+      const lines = [head.map(q).join(',')];
+      rows.forEach((s, i) => {
+        lines.push([
+          i + 1, s.Student_Name, s.Enrollment_No, s.Branch, s.College, s.Mobile_No,
+          s.Personal_Email, (s.Email_ID || s.College_Email),
+          s.Photo_Status === 'Submitted' ? 'Submitted' : (s.Photo_Status === 'Requested' ? 'Pending' : 'Not requested')
+        ].map(q).join(','));
+      });
+      const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      const company = (this.detail.company && this.detail.company.Company_Name || 'company').replace(/[^\w\-]+/g, '_');
+      a.href = URL.createObjectURL(blob);
+      a.download = company + '_' + (this.photoFilter || 'all') + '_students.csv';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     },
     askForPhoto() {
       if (!this.detail.company) return;

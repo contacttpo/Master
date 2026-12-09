@@ -6553,11 +6553,10 @@ function app() {
     // Eligible courses for this drive: { 'B.Tech': ['CSE', ...], 'Pharmacy': ['B.Pharma'] }.
     // Empty object = no restriction (every course and branch).
     regFormEligibleCourses: {},
-    regFormCourseOptions: ['B.Tech', 'Pharmacy', 'M.Tech.', 'MCA', 'Management', 'Non Engineering Graduation'],
+    regFormCourseOptions: ['B.Tech', 'Pharmacy', 'MCA', 'Management', 'Non Engineering Graduation'],
     regFormBranchOptionsByCourse: {
-      'B.Tech': ['CSE', 'DS', 'IoT', 'AIML', 'AIR', 'CSBS', 'AI&DS', 'CSD', 'ECE', 'EE', 'EX', 'ME', 'CE'],
+      'B.Tech': ['CSE', 'DS', 'IoT', 'AIML', 'AIR', 'CSBS', 'AI&DS', 'CSD', 'ECE', 'EE', 'EX', 'ME', 'CE', 'M.Tech.'],
       'Pharmacy': ['B.Pharma'],
-      'M.Tech.': ['Computer System', 'CSE', 'Power System', 'Others'],
       'MCA': ['MCA'],
       'Management': ['MBA-Core', 'MBA-BA', 'MBA-FT'],
       'Non Engineering Graduation': ['BA', 'B.Com.', 'BBA', 'BCA', 'B.Sc.']
@@ -8600,7 +8599,7 @@ function app() {
     // separate array field or any backend change.
     // Every branch the company form can offer: whatever the backend list has
     // (Students_Master + course map) PLUS the built-in Course -> Branch map
-    // (so M.Tech.'s CS / Power System / Others are always selectable here,
+    // (so M.Tech. and every other built-in branch are always selectable here,
     // even before the backend list refreshes or a student exists with them).
     companyBranchChoices() {
       const set = {};

@@ -596,14 +596,29 @@
     const hint = wrap.querySelector('.field-hint');
     if (hint) hint.textContent = 'On a 0\u201310 scale (' + degree + ' CGPA).';
   }
-  function applyCourseVisibility(courseValue) {
-    // CGPA field is shared: Engineering (B.Tech) and Pharmacy (B.Pharma).
-    const showBtech = courseValue === 'Engineering' || courseValue === 'Pharmacy';
+  // M.Tech. (CSE) is a Branch under the B.Tech course, not a course of its own.
+  // A student who picks B.Tech -> M.Tech. is asked Graduation details like MCA
+  // (Graduation Degree, Graduation %, M.Tech. %) and NOT the B.Tech CGPA.
+  // 'Engineering' is the course's old name — still accepted so an older form
+  // config keeps working. Kept in sync with effectiveCourse_ in Code.gs.
+  const MTECH_BRANCH = 'M.Tech.';
+  function isBtechCourse_(courseValue) { return courseValue === 'B.Tech' || courseValue === 'Engineering'; }
+  function relabelProgramPercent_(isMtech) {
+    const wrap = document.getElementById('fieldWrap_MCA_MBA_Percent');
+    if (!wrap) return;
+    const lab = wrap.querySelector('label');
+    if (lab) lab.textContent = lab.textContent.replace(/^(MCA\/MBA|M\.Tech\.) %/, (isMtech ? 'M.Tech.' : 'MCA/MBA') + ' %');
+  }
+  function applyCourseVisibility(courseValue, branchValue) {
+    const isMtech = isBtechCourse_(courseValue) && branchValue === MTECH_BRANCH;
+    // CGPA field is shared: B.Tech (B.Tech CGPA) and Pharmacy (B.Pharma) — but not M.Tech.
+    const showBtech = (isBtechCourse_(courseValue) && !isMtech) || courseValue === 'Pharmacy';
     relabelCgpa_(courseValue);
-    const showMcaMba = courseValue === 'MCA' || courseValue === 'Management';
+    relabelProgramPercent_(isMtech);
+    const showMcaMba = courseValue === 'MCA' || courseValue === 'Management' || isMtech;
     // Graduation % is asked for MCA/Management (their prior UG %) and for
     // Non Engineering Graduation (their own graduation %) — everyone
-    // except Engineering.
+    // except B.Tech (M.Tech. counts as showMcaMba above).
     const showGradPercent = showMcaMba || courseValue === 'Non Engineering Graduation';
     BTECH_ONLY_KEYS.forEach(k => setFieldVisible(k, showBtech));
     MCA_MBA_ONLY_KEYS.forEach(k => setFieldVisible(k, showMcaMba));
@@ -770,8 +785,8 @@
         const select = buildSelect('f_' + f.key, f.key, 'Select your course', cfg.courseOptions);
         wrap.appendChild(select);
         select.addEventListener('change', () => {
-          applyCourseVisibility(select.value);
           refreshBranchOptions_(select.value);
+          applyCourseVisibility(select.value, '');
         });
         return;
       }
@@ -779,6 +794,9 @@
       if (f.type === 'branch_select') {
         const select = buildSelect('f_' + f.key, f.key, 'Select your branch', []);
         wrap.appendChild(select);
+        select.addEventListener('change', () => {
+          if (hasCourseField_()) applyCourseVisibility((document.getElementById('f_Course') || {}).value || '', select.value);
+        });
         const hint = document.createElement('div');
         hint.className = 'field-hint';
         hint.id = 'branchHint';
@@ -998,6 +1016,8 @@
     if (hasCourseField) applyCourseVisibility((document.getElementById('f_Course') || {}).value || '');
     refreshBranchOptions_((document.getElementById('f_Course') || {}).value || '');
     restoreFormState_();
+    // Branch is only restored by now, so re-evaluate (M.Tech. branch switches fields).
+    if (hasCourseField) applyCourseVisibility((document.getElementById('f_Course') || {}).value || '', (document.getElementById('f_Branch') || {}).value || '');
 
     document.getElementById('cvFieldWrap').classList.toggle('hidden', !cfg.includeCV);
     const maxBytes = cfg.maxCVSizeBytes || DEFAULT_MAX_CV_BYTES;

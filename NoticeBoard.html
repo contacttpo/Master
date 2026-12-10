@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Placement Notice Board</title>
+<meta name="claude:search" content="Public placement notice board. Lists every open company registration form with the company logo, eligible courses, the last date to register and a Register Now button that switches itself off when the deadline passes.">
+<script src="/gas-shim.js"></script>
+<style>
+  :root {
+    --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b; --line: #e2e8f0;
+    --brand: #4f46e5; --brand-dark: #4338ca; --ok: #047857; --warn: #b45309; --danger: #b91c1c;
+    --chip-bg: #eef2ff; --chip-text: #4338ca; --disabled-bg: #e2e8f0; --disabled-text: #64748b;
+    --logo-bg: #ffffff;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1220; --card: #111a2e; --text: #e5e7eb; --muted: #94a3b8; --line: #22304a;
+      --brand: #6366f1; --brand-dark: #818cf8; --ok: #34d399; --warn: #fbbf24; --danger: #f87171;
+      --chip-bg: #1e2a4a; --chip-text: #a5b4fc; --disabled-bg: #1f2a44; --disabled-text: #7c8aa5;
+      --logo-bg: #ffffff;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  body { padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); min-height: 100vh; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 20px 16px 40px; }
+
+  header { text-align: center; padding: 8px 0 18px; }
+  header h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.01em; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; }
+
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; }
+  .bar .count { font-size: 0.9rem; font-weight: 600; }
+  .bar .count span { color: var(--muted); font-weight: 400; }
+  .refresh { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px;
+    font-size: 0.8rem; padding: 6px 12px; cursor: pointer; }
+  .refresh:disabled { opacity: .5; cursor: default; }
+
+  h2.section { margin: 22px 0 10px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+
+  .card { display: flex; gap: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(15,23,42,.05); }
+  .card.closed { opacity: .72; }
+  .logo { flex: 0 0 64px; width: 64px; height: 64px; border-radius: 14px; background: var(--logo-bg); border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .logo img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+  .logo .initials { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; font-size: 1.35rem; }
+  .body { flex: 1; min-width: 0; }
+  .title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .title h3 { margin: 0; font-size: 1.05rem; word-break: break-word; }
+  .badge-new { background: #dcfce7; color: #166534; font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  @media (prefers-color-scheme: dark) { .badge-new { background: #14532d; color: #bbf7d0; } }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+  .chip { background: var(--chip-bg); color: var(--chip-text); font-size: .72rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
+  .deadline { margin: 10px 0 0; font-size: .85rem; }
+  .deadline .when { color: var(--muted); }
+  .left { font-weight: 600; margin-top: 2px; font-size: .82rem; }
+  .left.ok { color: var(--ok); } .left.warn { color: var(--warn); } .left.danger { color: var(--danger); } .left.off { color: var(--muted); }
+
+  .btn { display: block; margin-top: 12px; text-align: center; text-decoration: none; font-weight: 600; font-size: .92rem;
+    padding: 11px 14px; border-radius: 12px; background: var(--brand); color: #fff; border: 0; width: 100%; cursor: pointer; }
+  .btn:hover { background: var(--brand-dark); }
+  .btn.disabled, .btn[aria-disabled="true"] { background: var(--disabled-bg); color: var(--disabled-text); cursor: not-allowed; pointer-events: none; }
+
+  .state { text-align: center; color: var(--muted); padding: 40px 16px; font-size: .95rem; }
+  .state button { margin-top: 12px; }
+  .skeleton { height: 110px; border-radius: 16px; background: linear-gradient(90deg, var(--line), transparent, var(--line));
+    background-size: 200% 100%; animation: sk 1.2s ease infinite; margin-bottom: 12px; }
+  @keyframes sk { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+  footer { text-align: center; color: var(--muted); font-size: .75rem; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Placement Notice Board</h1>
+    <p>Training &amp; Placement Cell &middot; Gyan Ganga Group of Institutions</p>
+  </header>
+
+  <div class="bar">
+    <div class="count" id="count">&nbsp;</div>
+    <button class="refresh" id="refreshBtn" type="button">Refresh</button>
+  </div>
+
+  <div id="board">
+    <div class="skeleton"></div><div class="skeleton"></div>
+  </div>
+
+  <footer id="updated"></footer>
+</div>
+
+<script>
+(function () {
+  var drives = [];          // as received from the server
+  var clockOffset = 0;      // server time minus this device's time, so a wrong phone clock can't reopen a form
+  var loadedOnce = false;
+  var COLORS = ['#4f46e5', '#0891b2', '#059669', '#d97706', '#db2777', '#7c3aed', '#dc2626', '#0d9488', '#2563eb', '#9333ea'];
+
+  var boardEl = document.getElementById('board');
+  var countEl = document.getElementById('count');
+  var updatedEl = document.getElementById('updated');
+  var refreshBtn = document.getElementById('refreshBtn');
+
+  function nowMs() { return Date.now() + clockOffset; }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  }
+
+  function initialsOf(name) {
+    var parts = String(name || '?').replace(/[^A-Za-z0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '?';
+    return (parts.length === 1 ? parts[0].slice(0, 2) : parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  function colorOf(name) {
+    var h = 0, s = String(name || '');
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return COLORS[h % COLORS.length];
+  }
+
+  function formatWhen(ms) {
+    try {
+      return new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric',
+        hour: 'numeric', minute: '2-digit', hour12: true
+      }).format(new Date(ms)) + ' IST';
+    } catch (e) { return new Date(ms).toString(); }
+  }
+
+  // Returns { text, tone } for the countdown under the deadline.
+  function timeLeft(closesAt) {
+    var diff = closesAt - nowMs();
+    if (diff <= 0) return { text: 'Registration closed', tone: 'off' };
+    var mins = Math.floor(diff / 60000), hrs = Math.floor(mins / 60), days = Math.floor(hrs / 24);
+    var text, tone = 'ok';
+    if (days >= 1) text = 'Closes in ' + days + (days === 1 ? ' day ' : ' days ') + (hrs % 24) + ' h';
+    else if (hrs >= 1) text = 'Closes in ' + hrs + ' h ' + (mins % 60) + ' min';
+    else text = 'Closes in ' + Math.max(mins, 1) + ' min';
+    if (diff < 3 * 3600000) tone = 'danger';
+    else if (diff < 24 * 3600000) tone = 'warn';
+    return { text: text, tone: tone };
+  }
+
+  function logoNode(d) {
+    var box = el('div', 'logo');
+    function showInitials() {
+      box.innerHTML = '';
+      var i = el('div', 'initials', initialsOf(d.name));
+      i.style.background = colorOf(d.name);
+      box.appendChild(i);
+    }
+    var src = d.logo || d.logoUrl;
+    if (src) {
+      var img = document.createElement('img');
+      img.alt = d.name + ' logo';
+      img.loading = 'lazy';
+      img.onerror = showInitials;
+      img.src = src;
+      box.appendChild(img);
+    } else {
+      showInitials();
+    }
+    return box;
+  }
+
+  function cardFor(d) {
+    var card = el('div', 'card');
+    card.setAttribute('data-name', d.name);
+    card.appendChild(logoNode(d));
+
+    var body = el('div', 'body');
+    var title = el('div', 'title');
+    title.appendChild(el('h3', '', d.name));
+    if (d.postedAt && nowMs() - d.postedAt < 24 * 3600000 && !(d.closesAt && d.closesAt <= nowMs())) {
+      title.appendChild(el('span', 'badge-new', 'NEW'));
+    }
+    body.appendChild(title);
+
+    var chips = el('div', 'chips');
+    if (d.courses && d.courses.length) d.courses.forEach(function (c) { chips.appendChild(el('span', 'chip', c)); });
+    else chips.appendChild(el('span', 'chip', 'Open to all courses'));
+    body.appendChild(chips);
+
+    var dl = el('div', 'deadline');
+    if (d.closesAt) {
+      dl.appendChild(el('div', 'when', 'Last date: ' + formatWhen(d.closesAt)));
+      var left = el('div', 'left');
+      left.setAttribute('data-left', '1');
+      dl.appendChild(left);
+    } else {
+      dl.appendChild(el('div', 'when', 'Last date: not announced yet'));
+    }
+    body.appendChild(dl);
+
+    var btn = document.createElement('a');
+    btn.className = 'btn';
+    btn.setAttribute('data-btn', '1');
+    body.appendChild(btn);
+
+    card.appendChild(body);
+    card._drive = d;
+    updateCard(card);
+    return card;
+  }
+
+  // Turns a card's button on/off and refreshes its countdown. Runs every few seconds.
+  function updateCard(card) {
+    var d = card._drive;
+    var closed = d.closesAt > 0 && d.closesAt <= nowMs();
+    var btn = card.querySelector('[data-btn]');
+    var left = card.querySelector('[data-left]');
+    if (closed) {
+      card.classList.add('closed');
+      btn.textContent = 'Registration Closed';
+      btn.classList.add('disabled');
+      btn.setAttribute('aria-disabled', 'true');
+      btn.removeAttribute('href');
+      btn.tabIndex = -1;
+    } else {
+      card.classList.remove('closed');
+      btn.textContent = 'Register Now';
+      btn.classList.remove('disabled');
+      btn.removeAttribute('aria-disabled');
+      btn.href = d.registerUrl;
+      btn.removeAttribute('tabindex');
+    }
+    if (left) {
+      var t = timeLeft(d.closesAt);
+      left.textContent = t.text;
+      left.className = 'left ' + t.tone;
+    }
+  }
+
+  function render() {
+    boardEl.innerHTML = '';
+    var now = nowMs();
+    var open = drives.filter(function (d) { return !(d.closesAt > 0 && d.closesAt <= now); });
+    var closed = drives.filter(function (d) { return d.closesAt > 0 && d.closesAt <= now; });
+
+    countEl.innerHTML = '';
+    countEl.appendChild(document.createTextNode(open.length + (open.length === 1 ? ' drive open' : ' drives open')));
+    if (closed.length) countEl.appendChild(el('span', '', '  \u00b7  ' + closed.length + ' recently closed'));
+
+    if (!open.length) {
+      boardEl.appendChild(el('div', 'state', 'No registrations are open right now. Please check back soon.'));
+    } else {
+      open.forEach(function (d) { boardEl.appendChild(cardFor(d)); });
+    }
+    if (closed.length) {
+      boardEl.appendChild(el('h2', 'section', 'Recently closed'));
+      closed.forEach(function (d) { boardEl.appendChild(cardFor(d)); });
+    }
+  }
+
+  function tick() {
+    var cards = boardEl.querySelectorAll('.card');
+    var needRerender = false, now = nowMs();
+    for (var i = 0; i < cards.length; i++) {
+      var d = cards[i]._drive;
+      var wasClosed = cards[i].classList.contains('closed');
+      var isClosed = d.closesAt > 0 && d.closesAt <= now;
+      if (wasClosed !== isClosed) needRerender = true;   // a deadline just passed: move it to "Recently closed"
+      updateCard(cards[i]);
+    }
+    if (needRerender) render();
+  }
+
+  function showError(msg) {
+    if (loadedOnce) return;       // keep showing the last good list if a refresh fails
+    boardEl.innerHTML = '';
+    var s = el('div', 'state', msg || 'Could not load the notice board.');
+    var b = el('button', 'refresh', 'Try again');
+    b.type = 'button';
+    b.onclick = load;
+    s.appendChild(document.createElement('br'));
+    s.appendChild(b);
+    boardEl.appendChild(s);
+    countEl.textContent = '\u00a0';
+  }
+
+  function load() {
+    refreshBtn.disabled = true;
+    if (!loadedOnce) {
+      boardEl.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>';
+    }
+    var done = false;
+    var guard = setTimeout(function () {
+      if (done) return;
+      done = true; refreshBtn.disabled = false;
+      showError('This is taking longer than usual. Please check your internet and try again.');
+    }, 25000);
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (done) return;
+        done = true; clearTimeout(guard); refreshBtn.disabled = false;
+        if (!res || !res.success) { showError((res && res.message) || 'Could not load the notice board.'); return; }
+        clockOffset = (res.serverNow || Date.now()) - Date.now();
+        drives = res.drives || [];
+        loadedOnce = true;
+        render();
+        updatedEl.textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+      })
+      .withFailureHandler(function (err) {
+        if (done) return;
+        done = true; clearTimeout(guard); refreshBtn.disabled = false;
+        showError('Could not load the notice board. ' + (err && err.message ? err.message : ''));
+      })
+      .getNoticeBoardData();
+  }
+
+  refreshBtn.addEventListener('click', load);
+  setInterval(tick, 5000);                         // buttons switch off on their own at the deadline
+  setInterval(function () { if (!document.hidden) load(); }, 120000);   // pick up newly posted drives
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && loadedOnce) load(); });
+  load();
+})();
+</script>
+</body>
+</html>

@@ -3574,6 +3574,67 @@
             </div>
           </div>
 
+          <!-- Round results on the public Notice Board -->
+          <div class="bg-white border border-slate-200 border-l-4 border-l-emerald-400 rounded-2xl shadow-sm p-4 sm:p-5 mb-6">
+            <button type="button" @click="toggleNoticeResultsCard()" class="w-full flex items-center justify-between gap-3 text-left">
+              <span class="brand-heading text-emerald-700">Publish results to the Notice Board</span>
+              <span class="text-xs text-slate-400" x-text="noticeResults.open ? 'Hide' : 'Show'"></span>
+            </button>
+            <div x-show="noticeResults.open" x-cloak class="mt-4">
+              <p class="text-xs text-slate-400 mb-3">
+                Pick a round and who to show. Every student who opens the Notice Board link can see the list — each student's name, enrollment no. and branch (no phone or email).
+                The list is a snapshot of right now: after you change results, press <b>Publish</b> again to refresh it.
+              </p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="text-xs font-medium text-slate-500">Round</label>
+                  <select x-model="noticeResults.round" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                    <option value="">Select a round</option>
+                    <template x-for="r in detail.rounds" :key="'nr-' + r.Round_Name">
+                      <option :value="r.Round_Name" x-text="r.Round_Name"></option>
+                    </template>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-xs font-medium text-slate-500">Show</label>
+                  <select x-model="noticeResults.show" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                    <option value="shortlisted">Shortlisted students</option>
+                    <option value="selected">Selected students</option>
+                    <option value="both">Shortlisted &amp; Selected</option>
+                  </select>
+                </div>
+              </div>
+              <div class="mt-3">
+                <label class="text-xs font-medium text-slate-500">Message to students <span class="font-normal text-slate-400">(optional)</span></label>
+                <input type="text" x-model="noticeResults.message" maxlength="300" placeholder="e.g. Shortlisted students report to Lab 2 at 10 AM on Monday"
+                  class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+              </div>
+              <div class="mt-3 flex items-center gap-3 flex-wrap">
+                <button type="button" @click="publishNoticeResult()" :disabled="noticeResults.publishing || !noticeResults.round"
+                  class="text-sm bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 text-white font-medium px-4 py-2 rounded-lg disabled:opacity-50">
+                  <span x-text="noticeResults.publishing ? 'Publishing...' : 'Publish'"></span>
+                </button>
+                <span x-show="noticeResults.loading" class="text-xs text-slate-400">Loading…</span>
+              </div>
+
+              <div x-show="noticeResults.posts.length" class="mt-5">
+                <p class="text-xs font-medium text-slate-500 mb-2">On the Notice Board now</p>
+                <template x-for="p in noticeResults.posts" :key="p.id">
+                  <div class="flex items-center justify-between gap-3 border border-slate-200 rounded-lg px-3 py-2 mb-2 text-sm">
+                    <div class="min-w-0">
+                      <p class="font-medium break-words"><span x-text="p.round"></span> · <span x-text="noticeShowLabel(p.show)"></span></p>
+                      <p class="text-xs text-slate-400"><span x-text="p.count"></span> students · updated <span x-text="noticeWhen(p.updatedAt)"></span></p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                      <button type="button" @click="republishNoticeResult(p)" :disabled="noticeResults.publishing" class="text-xs border border-indigo-200 text-indigo-700 hover:bg-indigo-50 bg-white px-2.5 py-1 rounded-lg disabled:opacity-50">Refresh list</button>
+                      <button type="button" @click="removeNoticeResult(p)" class="text-xs border border-red-200 text-red-600 hover:bg-red-50 bg-white px-2.5 py-1 rounded-lg">Remove</button>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+
           <!-- Basic details -->
           <div class="bg-white border border-slate-200 border-l-4 border-l-indigo-400 rounded-2xl shadow-sm p-4 sm:p-6 mb-6">
             <h3 class="brand-heading text-indigo-700 mb-4 flex items-center gap-2">
@@ -4140,6 +4201,18 @@
                           <span x-text="noticeBoard.saving ? 'Saving...' : (noticeBoard.shown ? 'On the Notice Board  ✓  (click to remove)' : 'Show on Notice Board')"></span>
                         </button>
                         <span x-show="!regFormLink" class="text-xs text-amber-600">Save the registration form first.</span>
+                      </div>
+                      <div x-show="noticeBoard.shown" class="mt-3">
+                        <label class="text-xs font-medium text-slate-500">Message to students <span class="font-normal text-slate-400">(optional — shown on this drive's card with an “Updated” tag)</span></label>
+                        <div class="flex items-center gap-2 mt-1">
+                          <input type="text" x-model="noticeBoard.note" maxlength="200" placeholder="e.g. Venue changed to Seminar Hall · Carry your ID card"
+                            class="flex-1 text-sm border border-slate-300 rounded-lg px-3 py-2">
+                          <button type="button" @click="saveNoticeNote()" :disabled="noticeBoard.noteSaving"
+                            class="text-sm border border-indigo-200 text-indigo-700 hover:bg-indigo-50 bg-white px-3 py-2 rounded-lg whitespace-nowrap disabled:opacity-50">
+                            <span x-text="noticeBoard.noteSaving ? 'Posting...' : 'Post update'"></span>
+                          </button>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1">Changing the last date, fields or eligibility and saving the form also marks the card “Updated” automatically. A changed last date posts its own message.</p>
                       </div>
                       <div x-show="noticeBoard.url" class="mt-3 flex items-center gap-2">
                         <input type="text" readonly :value="noticeBoard.url" class="flex-1 text-sm bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-600" @click="$event.target.select()">
@@ -6603,7 +6676,8 @@ function app() {
     // (see closesAtLocalToIso_ / isoToClosesAtLocal_).
     regFormClosesAtLocal: '',
     regFormLink: '',
-    noticeBoard: { loading: false, saving: false, saved: false, shown: false, url: '' },
+    noticeBoard: { loading: false, saving: false, saved: false, shown: false, url: '', note: '', noteSaving: false },
+    noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '' },
     companyLogo: { name: '', data: '', exact: false, uploading: false },
     ptl: { loading: false, saving: false, saved: false, link: '', testWhen: '', message: '', opensAtLocal: '', closesAtLocal: '', isActive: true, state: '', stats: null },
     // Three ad-hoc "Custom Question" slots on top of the fixed field
@@ -11449,6 +11523,7 @@ function app() {
     syncCompanyLogo(name) {
       if (this._logoFor === name) return;
       this._logoFor = name;
+      this.noticeResults = { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '' };
       setTimeout(() => this.loadCompanyLogo(name), 0);
     },
     loadCompanyLogo(name) {
@@ -11523,10 +11598,10 @@ function app() {
 
     // ---- Public Notice Board (one link for students listing every open form) ----
     loadNoticeBoardSettings(company) {
-      this.noticeBoard = { loading: true, saving: false, saved: false, shown: false, url: '' };
+      this.noticeBoard = { loading: true, saving: false, saved: false, shown: false, url: '', note: '', noteSaving: false };
       google.script.run
         .withSuccessHandler(res => {
-          if (res && res.success) this.noticeBoard = { loading: false, saving: false, saved: !!res.saved, shown: !!res.shown, url: res.boardUrl || '' };
+          if (res && res.success) this.noticeBoard = { loading: false, saving: false, saved: !!res.saved, shown: !!res.shown, url: res.boardUrl || '', note: res.note || '', noteSaving: false };
           else this.noticeBoard.loading = false;
         })
         .withFailureHandler(() => { this.noticeBoard.loading = false; })
@@ -11554,6 +11629,76 @@ function app() {
         })
         .setNoticeBoardVisibility(this.adminToken, company, want);
     },
+    saveNoticeNote() {
+      const company = this.detail.company.Company_Name;
+      this.noticeBoard.noteSaving = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          this.noticeBoard.noteSaving = false;
+          if (res && res.success) {
+            this.noticeBoard.note = res.note || '';
+            this.showToast(res.note ? 'Update posted on the Notice Board' : 'Message removed from the Notice Board', 'success');
+          } else this.showToast((res && res.message) || 'Could not post the update', 'error');
+        })
+        .withFailureHandler(err => { this.noticeBoard.noteSaving = false; this.showToast('Error: ' + (err && err.message ? err.message : err), 'error'); })
+        .setNoticeBoardNote(this.adminToken, company, this.noticeBoard.note);
+    },
+    // ---- Round results on the Notice Board (company details page) ----
+    toggleNoticeResultsCard() {
+      this.noticeResults.open = !this.noticeResults.open;
+      if (this.noticeResults.open) {
+        if (!this.noticeResults.round && this.detail.rounds && this.detail.rounds.length) {
+          this.noticeResults.round = this.detail.rounds[this.detail.rounds.length - 1].Round_Name;
+        }
+        this.loadNoticeResults();
+      }
+    },
+    loadNoticeResults() {
+      const company = this.detail.company.Company_Name;
+      this.noticeResults.loading = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          this.noticeResults.loading = false;
+          if (res && res.success) this.noticeResults.posts = res.posts || [];
+        })
+        .withFailureHandler(() => { this.noticeResults.loading = false; })
+        .listNoticeResultsForCompany(this.adminToken, company);
+    },
+    publishNoticeResult() {
+      const nr = this.noticeResults;
+      if (!nr.round) { this.showToast('Choose a round first', 'error'); return; }
+      const company = this.detail.company.Company_Name;
+      nr.publishing = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          nr.publishing = false;
+          if (res && res.success) {
+            this.showToast('Published to the Notice Board — ' + res.count + ' student' + (res.count === 1 ? '' : 's'), 'success');
+            nr.message = '';
+            this.loadNoticeResults();
+          } else this.showToast((res && res.message) || 'Could not publish the result', 'error');
+        })
+        .withFailureHandler(err => { nr.publishing = false; this.showToast('Error: ' + (err && err.message ? err.message : err), 'error'); })
+        .publishRoundResultToNotice(this.adminToken, company, nr.round, nr.show, nr.message);
+    },
+    republishNoticeResult(p) {
+      this.noticeResults.round = p.round;
+      this.noticeResults.show = p.show;
+      this.noticeResults.message = p.message || '';
+      this.publishNoticeResult();
+    },
+    removeNoticeResult(p) {
+      if (!confirm('Remove "' + p.round + '" results from the Notice Board?')) return;
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.success) { this.showToast('Removed from the Notice Board', 'success'); this.loadNoticeResults(); }
+          else this.showToast((res && res.message) || 'Could not remove it', 'error');
+        })
+        .withFailureHandler(err => this.showToast('Error: ' + (err && err.message ? err.message : err), 'error'))
+        .unpublishNoticeResult(this.adminToken, p.id);
+    },
+    noticeShowLabel(v) { return v === 'selected' ? 'Selected' : (v === 'both' ? 'Shortlisted & Selected' : 'Shortlisted'); },
+    noticeWhen(ms) { return ms ? new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) : ''; },
     copyNoticeBoardLink() {
       if (!this.noticeBoard.url) return;
       navigator.clipboard.writeText(this.noticeBoard.url).then(() => this.showToast('Notice Board link copied', 'success'));

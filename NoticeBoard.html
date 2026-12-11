@@ -73,6 +73,35 @@
   .skeleton { height: 110px; border-radius: 16px; background: linear-gradient(90deg, var(--line), transparent, var(--line));
     background-size: 200% 100%; animation: sk 1.2s ease infinite; margin-bottom: 12px; }
   @keyframes sk { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+
+  .badge-upd { background: #fef3c7; color: #92400e; font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  @media (prefers-color-scheme: dark) { .badge-upd { background: #78350f; color: #fde68a; } }
+  .note { margin: 10px 0 0; padding: 8px 10px; border-radius: 10px; font-size: .82rem; font-weight: 600;
+    background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+  @media (prefers-color-scheme: dark) { .note { background: #3b2a0a; color: #fde68a; border-color: #78350f; } }
+  .updated-at { margin: 6px 0 0; font-size: .74rem; color: var(--muted); }
+  .flash { animation: flash 3s ease-out 1; }
+  @keyframes flash { 0% { box-shadow: 0 0 0 3px var(--brand); } 100% { box-shadow: 0 1px 2px rgba(15,23,42,.05); } }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    background: #0f172a; color: #fff; font-size: .85rem; padding: 10px 16px; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.25);
+    z-index: 20; opacity: 0; pointer-events: none; transition: opacity .25s; max-width: 90vw; text-align: center; }
+  .toast.show { opacity: 1; }
+  .btn.ghost { background: transparent; color: var(--brand); border: 1px solid var(--line); margin-top: 10px; }
+  .btn.ghost:hover { background: var(--chip-bg); }
+  .rmsg { margin: 8px 0 0; font-size: .82rem; color: var(--text); }
+  .plist { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .plist input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg);
+    color: var(--text); font-size: .9rem; }
+  .plist .meta { font-size: .75rem; color: var(--muted); margin: 8px 0; }
+  .plist ol { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .plist li { display: flex; gap: 8px; padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: .85rem; align-items: baseline; }
+  .plist li .n { flex: 1; min-width: 0; font-weight: 600; word-break: break-word; }
+  .plist li .e { color: var(--muted); font-size: .78rem; white-space: nowrap; }
+  .plist li .b { color: var(--muted); font-size: .72rem; white-space: nowrap; }
+  .plist .none { padding: 14px 4px; color: var(--muted); font-size: .85rem; }
+  .chip.res-sel { background: #dcfce7; color: #166534; } .chip.res-sl { background: #e0f2fe; color: #075985; }
+  @media (prefers-color-scheme: dark) { .chip.res-sel { background: #14532d; color: #bbf7d0; } .chip.res-sl { background: #0c4a6e; color: #bae6fd; } }
+  .foot-line { margin: 2px 0; }
   footer { text-align: center; color: var(--muted); font-size: .75rem; margin-top: 24px; }
 </style>
 </head>
@@ -92,30 +121,40 @@
     <div class="skeleton"></div><div class="skeleton"></div>
   </div>
 
-  <footer id="updated"></footer>
+  <footer>
+    <p class="foot-line" id="boardUpdated"></p>
+    <p class="foot-line" id="updated"></p>
+  </footer>
 </div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (function () {
-  var drives = [];          // as received from the server
-  var clockOffset = 0;      // server time minus this device's time, so a wrong phone clock can't reopen a form
+  var drives = [], results = [], logos = {};
+  var clockOffset = 0;        // server time minus this device's time, so a wrong phone clock can't reopen a form
   var loadedOnce = false;
+  var boardUpdatedAt = 0;
+  var prevSig = {};           // what each card looked like last time, to spot changes
+  var expanded = {};          // result posts the student has opened
+  var listCache = {};         // result id -> { students, loading, error, query }
   var COLORS = ['#4f46e5', '#0891b2', '#059669', '#d97706', '#db2777', '#7c3aed', '#dc2626', '#0d9488', '#2563eb', '#9333ea'];
+  var REFRESH_MS = 60000;     // the page re-checks for changes every minute while it is open
+  var MAX_ROWS = 400;
 
   var boardEl = document.getElementById('board');
   var countEl = document.getElementById('count');
   var updatedEl = document.getElementById('updated');
+  var boardUpdatedEl = document.getElementById('boardUpdated');
   var refreshBtn = document.getElementById('refreshBtn');
+  var toastEl = document.getElementById('toast');
 
   function nowMs() { return Date.now() + clockOffset; }
-
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
     if (text !== undefined && text !== null) n.textContent = text;
     return n;
   }
-
   function initialsOf(name) {
     var parts = String(name || '?').replace(/[^A-Za-z0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean);
     if (!parts.length) return '?';
@@ -126,17 +165,25 @@
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
     return COLORS[h % COLORS.length];
   }
-
   function formatWhen(ms) {
     try {
-      return new Intl.DateTimeFormat('en-IN', {
-        timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric',
-        hour: 'numeric', minute: '2-digit', hour12: true
-      }).format(new Date(ms)) + ' IST';
+      return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric',
+        hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms)) + ' IST';
     } catch (e) { return new Date(ms).toString(); }
   }
+  function formatShort(ms) {
+    try {
+      return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short',
+        hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms));
+    } catch (e) { return new Date(ms).toString(); }
+  }
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { toastEl.classList.remove('show'); }, 5000);
+  }
 
-  // Returns { text, tone } for the countdown under the deadline.
   function timeLeft(closesAt) {
     var diff = closesAt - nowMs();
     if (diff <= 0) return { text: 'Registration closed', tone: 'off' };
@@ -150,39 +197,39 @@
     return { text: text, tone: tone };
   }
 
-  function logoNode(d) {
+  function logoNode(name) {
+    var lg = logos[name] || {};
     var box = el('div', 'logo');
     function showInitials() {
       box.innerHTML = '';
-      var i = el('div', 'initials', initialsOf(d.name));
-      i.style.background = colorOf(d.name);
+      var i = el('div', 'initials', initialsOf(name));
+      i.style.background = colorOf(name);
       box.appendChild(i);
     }
-    var src = d.logo || d.logoUrl;
+    var src = lg.logo || lg.logoUrl;
     if (src) {
       var img = document.createElement('img');
-      img.alt = d.name + ' logo';
+      img.alt = name + ' logo';
       img.loading = 'lazy';
       img.onerror = showInitials;
       img.src = src;
       box.appendChild(img);
-    } else {
-      showInitials();
-    }
+    } else { showInitials(); }
     return box;
   }
 
-  function cardFor(d) {
-    var card = el('div', 'card');
-    card.setAttribute('data-name', d.name);
-    card.appendChild(logoNode(d));
+  // ---------- drive cards ----------
+  function isUpdated(d) { return d.updatedAt && d.updatedAt > (d.postedAt || 0) + 60000 && nowMs() - d.updatedAt < 24 * 3600000; }
 
+  function driveCard(d) {
+    var card = el('div', 'card');
+    card.appendChild(logoNode(d.name));
     var body = el('div', 'body');
     var title = el('div', 'title');
     title.appendChild(el('h3', '', d.name));
-    if (d.postedAt && nowMs() - d.postedAt < 24 * 3600000 && !(d.closesAt && d.closesAt <= nowMs())) {
-      title.appendChild(el('span', 'badge-new', 'NEW'));
-    }
+    var open = !(d.closesAt > 0 && d.closesAt <= nowMs());
+    if (open && isUpdated(d)) title.appendChild(el('span', 'badge-upd', 'UPDATED'));
+    else if (open && d.postedAt && nowMs() - d.postedAt < 24 * 3600000) title.appendChild(el('span', 'badge-new', 'NEW'));
     body.appendChild(title);
 
     var chips = el('div', 'chips');
@@ -190,29 +237,28 @@
     else chips.appendChild(el('span', 'chip', 'Open to all courses'));
     body.appendChild(chips);
 
+    if (d.note) body.appendChild(el('div', 'note', '\ud83d\udce2 ' + d.note));
+
     var dl = el('div', 'deadline');
     if (d.closesAt) {
       dl.appendChild(el('div', 'when', 'Last date: ' + formatWhen(d.closesAt)));
-      var left = el('div', 'left');
-      left.setAttribute('data-left', '1');
-      dl.appendChild(left);
+      var left = el('div', 'left'); left.setAttribute('data-left', '1'); dl.appendChild(left);
     } else {
       dl.appendChild(el('div', 'when', 'Last date: not announced yet'));
     }
     body.appendChild(dl);
+    if (d.updatedAt && d.updatedAt > (d.postedAt || 0) + 60000) body.appendChild(el('div', 'updated-at', 'Updated ' + formatShort(d.updatedAt)));
 
     var btn = document.createElement('a');
-    btn.className = 'btn';
-    btn.setAttribute('data-btn', '1');
+    btn.className = 'btn'; btn.setAttribute('data-btn', '1');
     body.appendChild(btn);
-
     card.appendChild(body);
     card._drive = d;
+    card.setAttribute('data-key', 'd:' + d.name);
     updateCard(card);
     return card;
   }
 
-  // Turns a card's button on/off and refreshes its countdown. Runs every few seconds.
   function updateCard(card) {
     var d = card._drive;
     var closed = d.closesAt > 0 && d.closesAt <= nowMs();
@@ -223,23 +269,114 @@
       btn.textContent = 'Registration Closed';
       btn.classList.add('disabled');
       btn.setAttribute('aria-disabled', 'true');
-      btn.removeAttribute('href');
-      btn.tabIndex = -1;
+      btn.removeAttribute('href'); btn.tabIndex = -1;
     } else {
       card.classList.remove('closed');
       btn.textContent = 'Register Now';
-      btn.classList.remove('disabled');
-      btn.removeAttribute('aria-disabled');
-      btn.href = d.registerUrl;
-      btn.removeAttribute('tabindex');
+      btn.classList.remove('disabled'); btn.removeAttribute('aria-disabled');
+      btn.href = d.registerUrl; btn.removeAttribute('tabindex');
     }
-    if (left) {
-      var t = timeLeft(d.closesAt);
-      left.textContent = t.text;
-      left.className = 'left ' + t.tone;
-    }
+    if (left) { var t = timeLeft(d.closesAt); left.textContent = t.text; left.className = 'left ' + t.tone; }
   }
 
+  // ---------- result cards ----------
+  function showLabel(show) { return show === 'selected' ? 'Selected' : (show === 'both' ? 'Shortlisted & Selected' : 'Shortlisted'); }
+
+  function resultCard(r) {
+    var card = el('div', 'card');
+    card.appendChild(logoNode(r.company));
+    var body = el('div', 'body');
+    var title = el('div', 'title');
+    title.appendChild(el('h3', '', r.company + ' \u2014 ' + r.round));
+    if (nowMs() - r.updatedAt < 24 * 3600000) title.appendChild(el('span', 'badge-new', 'NEW'));
+    body.appendChild(title);
+    var chips = el('div', 'chips');
+    chips.appendChild(el('span', 'chip ' + (r.show === 'selected' ? 'res-sel' : 'res-sl'), showLabel(r.show)));
+    chips.appendChild(el('span', 'chip', r.count + (r.count === 1 ? ' student' : ' students')));
+    body.appendChild(chips);
+    if (r.message) body.appendChild(el('div', 'rmsg', r.message));
+    body.appendChild(el('div', 'updated-at', 'Posted ' + formatShort(r.updatedAt)));
+
+    var btn = el('button', 'btn ghost', expanded[r.id] ? 'Hide list' : 'View list');
+    btn.type = 'button';
+    var holder = el('div');
+    btn.onclick = function () {
+      expanded[r.id] = !expanded[r.id];
+      btn.textContent = expanded[r.id] ? 'Hide list' : 'View list';
+      holder.innerHTML = '';
+      if (expanded[r.id]) { holder.appendChild(listPanel(r)); loadList(r); }
+    };
+    body.appendChild(btn); body.appendChild(holder);
+    if (expanded[r.id]) holder.appendChild(listPanel(r));      // filled in by render() once the card is on the page
+    card.appendChild(body);
+    card.setAttribute('data-key', 'r:' + r.id);
+    return card;
+  }
+
+  function loadList(r) {
+    var c = listCache[r.id] || (listCache[r.id] = { students: null, loading: false, error: '', query: '', stamp: 0 });
+    if (c.loading) return;
+    if (c.students && c.stamp === r.updatedAt) { paintList(r); return; }   // already have the latest version
+    c.loading = true; c.error = ''; paintList(r);
+    google.script.run
+      .withSuccessHandler(function (res) {
+        c.loading = false;
+        if (res && res.success) { c.students = res.students || []; c.stamp = r.updatedAt; } else { c.error = (res && res.message) || 'Could not load the list.'; }
+        paintList(r);
+      })
+      .withFailureHandler(function () { c.loading = false; c.error = 'Could not load the list. Please try again.'; paintList(r); })
+      .getNoticeResultList(r.id);
+  }
+
+  function listPanel(r) {
+    var wrap = el('div', 'plist'); wrap.setAttribute('data-panel', r.id);
+    return wrap;
+  }
+  function panelFor(id) { return boardEl.querySelector('[data-panel="' + id + '"]'); }
+
+  function paintList(r) {
+    var wrap = panelFor(r.id); if (!wrap) return;
+    var c = listCache[r.id];
+    var q = c.query || '';
+    wrap.innerHTML = '';
+    if (c.loading && !c.students) { wrap.appendChild(el('div', 'none', 'Loading list\u2026')); return; }
+    if (c.error && !c.students) {
+      wrap.appendChild(el('div', 'none', c.error));
+      var rb = el('button', 'refresh', 'Try again'); rb.type = 'button'; rb.onclick = function () { loadList(r); };
+      wrap.appendChild(rb); return;
+    }
+    var input = document.createElement('input');
+    input.type = 'search'; input.placeholder = 'Search your name or enrollment no.'; input.value = q;
+    input.setAttribute('autocomplete', 'off');
+    wrap.appendChild(input);
+    var meta = el('div', 'meta'); wrap.appendChild(meta);
+    var listEl = document.createElement('ol'); wrap.appendChild(listEl);
+
+    function draw() {
+      var query = (c.query || '').trim().toLowerCase();
+      var all = c.students || [];
+      var rows = query ? all.filter(function (s) { return (s[0] || '').toLowerCase().indexOf(query) > -1 || (s[1] || '').toLowerCase().indexOf(query) > -1; }) : all;
+      listEl.innerHTML = '';
+      if (!rows.length) {
+        var none = el('li', 'none', query ? 'No match for \u201c' + c.query.trim() + '\u201d \u2014 this name is not on the list.' : 'No students.');
+        listEl.appendChild(none);
+      }
+      rows.slice(0, MAX_ROWS).forEach(function (s, i) {
+        var li = document.createElement('li');
+        li.appendChild(el('span', 'n', (i + 1) + '. ' + (s[0] || '')));
+        if (s[1]) li.appendChild(el('span', 'e', s[1]));
+        if (s[2]) li.appendChild(el('span', 'b', s[2]));
+        listEl.appendChild(li);
+      });
+      meta.textContent = query
+        ? rows.length + ' of ' + all.length + ' match'
+        : all.length + ' students' + (all.length > MAX_ROWS ? ' \u2014 showing the first ' + MAX_ROWS + ', type to search' : '');
+    }
+    input.addEventListener('input', function () { c.query = input.value; draw(); });
+    draw();
+  }
+
+  // ---------- page ----------
   function render() {
     boardEl.innerHTML = '';
     var now = nowMs();
@@ -248,50 +385,56 @@
 
     countEl.innerHTML = '';
     countEl.appendChild(document.createTextNode(open.length + (open.length === 1 ? ' drive open' : ' drives open')));
-    if (closed.length) countEl.appendChild(el('span', '', '  \u00b7  ' + closed.length + ' recently closed'));
+    var extra = [];
+    if (results.length) extra.push(results.length + (results.length === 1 ? ' result' : ' results'));
+    if (closed.length) extra.push(closed.length + ' recently closed');
+    if (extra.length) countEl.appendChild(el('span', '', '  \u00b7  ' + extra.join('  \u00b7  ')));
 
-    if (!open.length) {
-      boardEl.appendChild(el('div', 'state', 'No registrations are open right now. Please check back soon.'));
-    } else {
-      open.forEach(function (d) { boardEl.appendChild(cardFor(d)); });
+    if (!open.length) boardEl.appendChild(el('div', 'state', 'No registrations are open right now. Please check back soon.'));
+    else open.forEach(function (d) { boardEl.appendChild(driveCard(d)); });
+
+    if (results.length) {
+      boardEl.appendChild(el('h2', 'section', 'Latest results'));
+      results.forEach(function (r) { boardEl.appendChild(resultCard(r)); });
     }
     if (closed.length) {
       boardEl.appendChild(el('h2', 'section', 'Recently closed'));
-      closed.forEach(function (d) { boardEl.appendChild(cardFor(d)); });
+      closed.forEach(function (d) { boardEl.appendChild(driveCard(d)); });
     }
+    results.forEach(function (r) { if (expanded[r.id]) loadList(r); });   // re-open lists the student had open
   }
 
   function tick() {
-    var cards = boardEl.querySelectorAll('.card');
-    var needRerender = false, now = nowMs();
+    var cards = boardEl.querySelectorAll('.card'), rerender = false, now = nowMs();
     for (var i = 0; i < cards.length; i++) {
-      var d = cards[i]._drive;
+      var d = cards[i]._drive; if (!d) continue;
       var wasClosed = cards[i].classList.contains('closed');
       var isClosed = d.closesAt > 0 && d.closesAt <= now;
-      if (wasClosed !== isClosed) needRerender = true;   // a deadline just passed: move it to "Recently closed"
+      if (wasClosed !== isClosed) rerender = true;
       updateCard(cards[i]);
     }
-    if (needRerender) render();
+    if (rerender) render();
+  }
+
+  function signatureMap() {
+    var m = {};
+    drives.forEach(function (d) { m['d:' + d.name] = [d.postedAt, d.updatedAt, d.closesAt, d.note].join('|'); });
+    results.forEach(function (r) { m['r:' + r.id] = [r.updatedAt, r.count].join('|'); });
+    return m;
   }
 
   function showError(msg) {
-    if (loadedOnce) return;       // keep showing the last good list if a refresh fails
+    if (loadedOnce) return;
     boardEl.innerHTML = '';
     var s = el('div', 'state', msg || 'Could not load the notice board.');
-    var b = el('button', 'refresh', 'Try again');
-    b.type = 'button';
-    b.onclick = load;
-    s.appendChild(document.createElement('br'));
-    s.appendChild(b);
-    boardEl.appendChild(s);
-    countEl.textContent = '\u00a0';
+    var b = el('button', 'refresh', 'Try again'); b.type = 'button'; b.onclick = load;
+    s.appendChild(document.createElement('br')); s.appendChild(b);
+    boardEl.appendChild(s); countEl.textContent = '\u00a0';
   }
 
-  function load() {
+  function load(manual) {
     refreshBtn.disabled = true;
-    if (!loadedOnce) {
-      boardEl.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>';
-    }
+    if (!loadedOnce) boardEl.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>';
     var done = false;
     var guard = setTimeout(function () {
       if (done) return;
@@ -305,10 +448,24 @@
         done = true; clearTimeout(guard); refreshBtn.disabled = false;
         if (!res || !res.success) { showError((res && res.message) || 'Could not load the notice board.'); return; }
         clockOffset = (res.serverNow || Date.now()) - Date.now();
-        drives = res.drives || [];
+        drives = res.drives || []; results = res.results || []; logos = res.logos || {};
+        boardUpdatedAt = res.boardUpdatedAt || 0;
+        var sig = signatureMap(), changed = [];
+        if (loadedOnce) Object.keys(sig).forEach(function (k) { if (prevSig[k] !== sig[k]) changed.push(k); });
+        prevSig = sig;
+        var firstLoad = !loadedOnce;
         loadedOnce = true;
         render();
-        updatedEl.textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+        if (changed.length) {
+          changed.forEach(function (k) {
+            var n = null;
+            try { n = boardEl.querySelector('[data-key="' + k.replace(/["\\]/g, '') + '"]'); } catch (e) {}
+            if (n) n.classList.add('flash');
+          });
+          toast('Notice board updated \u2014 ' + changed.length + (changed.length === 1 ? ' item changed' : ' items changed'));
+        } else if (manual === true && !firstLoad) { toast('You have the latest version'); }
+        updatedEl.textContent = 'Page refreshed ' + new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' }) + ' \u00b7 checks for updates every minute';
+        boardUpdatedEl.textContent = boardUpdatedAt ? 'Notice board last updated by the T&P Cell: ' + formatWhen(boardUpdatedAt) : '';
       })
       .withFailureHandler(function (err) {
         if (done) return;
@@ -318,9 +475,9 @@
       .getNoticeBoardData();
   }
 
-  refreshBtn.addEventListener('click', load);
-  setInterval(tick, 5000);                         // buttons switch off on their own at the deadline
-  setInterval(function () { if (!document.hidden) load(); }, 120000);   // pick up newly posted drives
+  refreshBtn.addEventListener('click', function () { load(true); });
+  setInterval(tick, 5000);                                                  // buttons switch off on their own at the deadline
+  setInterval(function () { if (!document.hidden) load(); }, REFRESH_MS);   // pick up anything the T&P Cell posted or changed
   document.addEventListener('visibilitychange', function () { if (!document.hidden && loadedOnce) load(); });
   load();
 })();

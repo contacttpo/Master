@@ -102,6 +102,9 @@
   .chip.res-sel { background: #dcfce7; color: #166534; } .chip.res-sl { background: #e0f2fe; color: #075985; }
   @media (prefers-color-scheme: dark) { .chip.res-sel { background: #14532d; color: #bbf7d0; } .chip.res-sl { background: #0c4a6e; color: #bae6fd; } }
   .foot-line { margin: 2px 0; }
+  .elig-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px; }
+  .elig-course { font-size: .76rem; font-weight: 700; margin-right: 2px; }
+  .chip.br { font-size: .68rem; padding: 2px 7px; font-weight: 600; }
   footer { text-align: center; color: var(--muted); font-size: .75rem; margin-top: 24px; }
 </style>
 </head>
@@ -197,9 +200,9 @@
     return { text: text, tone: tone };
   }
 
-  function logoNode(name) {
+  function fillLogo(box, name) {
     var lg = logos[name] || {};
-    var box = el('div', 'logo');
+    box.innerHTML = '';
     function showInitials() {
       box.innerHTML = '';
       var i = el('div', 'initials', initialsOf(name));
@@ -210,12 +213,54 @@
     if (src) {
       var img = document.createElement('img');
       img.alt = name + ' logo';
-      img.loading = 'lazy';
       img.onerror = showInitials;
       img.src = src;
       box.appendChild(img);
     } else { showInitials(); }
+  }
+  function logoNode(name) {
+    var box = el('div', 'logo');
+    box.setAttribute('data-logo', name);
+    fillLogo(box, name);
     return box;
+  }
+  function updateLogos() {
+    var boxes = boardEl.querySelectorAll('[data-logo]');
+    for (var i = 0; i < boxes.length; i++) fillLogo(boxes[i], boxes[i].getAttribute('data-logo'));
+  }
+
+  // ---------- saved copy on this device: the page opens instantly, then checks for updates ----------
+  var LS_DATA = 'nb_data_v2', LS_LOGOS = 'nb_logos_v2';
+  function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  var logoFetching = false;
+  function fetchLogos() {
+    if (logoFetching) return;
+    var now = Date.now(), want = {}, names = [];
+    drives.concat(results).forEach(function (x) { want[x.name || x.company] = true; });
+    Object.keys(want).forEach(function (n) {
+      var lg = logos[n];
+      var hasPic = lg && (lg.logo || lg.logoUrl);
+      var ttl = hasPic ? 86400000 : 600000;            // a logo is re-checked daily; a missing one every 10 minutes
+      if (!lg || !lg.t || now - lg.t > ttl) names.push(n);
+    });
+    if (!names.length) return;
+    logoFetching = true;
+    google.script.run
+      .withSuccessHandler(function (res) {
+        logoFetching = false;
+        if (!res || !res.success) return;
+        Object.keys(res.logos || {}).forEach(function (n) {
+          var v = res.logos[n] || {};
+          logos[n] = { logo: v.logo || '', logoUrl: v.logoUrl || '', t: Date.now() };
+        });
+        updateLogos();
+        var json = JSON.stringify(logos);
+        if (json.length < 3000000) lsSet(LS_LOGOS, logos);
+      })
+      .withFailureHandler(function () { logoFetching = false; })
+      .getNoticeBoardLogos(names);
   }
 
   // ---------- drive cards ----------
@@ -232,10 +277,20 @@
     else if (open && d.postedAt && nowMs() - d.postedAt < 24 * 3600000) title.appendChild(el('span', 'badge-new', 'NEW'));
     body.appendChild(title);
 
-    var chips = el('div', 'chips');
-    if (d.courses && d.courses.length) d.courses.forEach(function (c) { chips.appendChild(el('span', 'chip', c)); });
-    else chips.appendChild(el('span', 'chip', 'Open to all courses'));
-    body.appendChild(chips);
+    var elig = el('div', 'elig');
+    var groups = d.eligible || (d.courses || []).map(function (c) { return { course: c, branches: [] }; });
+    if (!groups.length) {
+      var allRow = el('div', 'elig-row'); allRow.appendChild(el('span', 'chip', 'Open to all courses and branches')); elig.appendChild(allRow);
+    } else {
+      groups.forEach(function (g) {
+        var row = el('div', 'elig-row');
+        row.appendChild(el('span', 'elig-course', g.course));
+        if (g.branches && g.branches.length) g.branches.forEach(function (b) { row.appendChild(el('span', 'chip br', b)); });
+        else row.appendChild(el('span', 'chip br', 'All branches'));
+        elig.appendChild(row);
+      });
+    }
+    body.appendChild(elig);
 
     if (d.note) body.appendChild(el('div', 'note', '\ud83d\udce2 ' + d.note));
 
@@ -448,7 +503,7 @@
         done = true; clearTimeout(guard); refreshBtn.disabled = false;
         if (!res || !res.success) { showError((res && res.message) || 'Could not load the notice board.'); return; }
         clockOffset = (res.serverNow || Date.now()) - Date.now();
-        drives = res.drives || []; results = res.results || []; logos = res.logos || {};
+        drives = res.drives || []; results = res.results || [];
         boardUpdatedAt = res.boardUpdatedAt || 0;
         var sig = signatureMap(), changed = [];
         if (loadedOnce) Object.keys(sig).forEach(function (k) { if (prevSig[k] !== sig[k]) changed.push(k); });
@@ -464,6 +519,8 @@
           });
           toast('Notice board updated \u2014 ' + changed.length + (changed.length === 1 ? ' item changed' : ' items changed'));
         } else if (manual === true && !firstLoad) { toast('You have the latest version'); }
+        lsSet(LS_DATA, { drives: drives, results: results, boardUpdatedAt: boardUpdatedAt });
+        fetchLogos();
         updatedEl.textContent = 'Page refreshed ' + new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' }) + ' \u00b7 checks for updates every minute';
         boardUpdatedEl.textContent = boardUpdatedAt ? 'Notice board last updated by the T&P Cell: ' + formatWhen(boardUpdatedAt) : '';
       })
@@ -479,6 +536,18 @@
   setInterval(tick, 5000);                                                  // buttons switch off on their own at the deadline
   setInterval(function () { if (!document.hidden) load(); }, REFRESH_MS);   // pick up anything the T&P Cell posted or changed
   document.addEventListener('visibilitychange', function () { if (!document.hidden && loadedOnce) load(); });
+
+  // Show what this device saw last time right away, then update it.
+  logos = lsGet(LS_LOGOS) || {};
+  var saved = lsGet(LS_DATA);
+  if (saved && saved.drives) {
+    drives = saved.drives || []; results = saved.results || []; boardUpdatedAt = saved.boardUpdatedAt || 0;
+    prevSig = signatureMap();
+    loadedOnce = true;
+    render();
+    updatedEl.textContent = 'Showing the last copy saved on this phone \u2014 checking for updates\u2026';
+    boardUpdatedEl.textContent = boardUpdatedAt ? 'Notice board last updated by the T&P Cell: ' + formatWhen(boardUpdatedAt) : '';
+  }
   load();
 })();
 </script>

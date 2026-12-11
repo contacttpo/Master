@@ -146,6 +146,17 @@
     },
     {
       "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "page",
+          "value": "notice"
+        }
+      ],
+      "destination": "/NoticeBoard.html"
+    },
+    {
+      "source": "/",
       "destination": "/Welcome.html"
     }
   ],

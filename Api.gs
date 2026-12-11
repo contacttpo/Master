@@ -42,7 +42,12 @@ const API_BLOCKED_ = {
   backfillVolunteerPool: 1, backfillRoundStudentData: 1,
   repairPhotoStatusFromLinks: 1, cleanupOrphanedVolunteerAssignments: 1,
   runRoundVolunteerCompanyRepairReport: 1,
-  debugCompanyRow: 1, debugPhotoLookup: 1, debugAdminRoundSync: 1
+  debugCompanyRow: 1, debugPhotoLookup: 1, debugAdminRoundSync: 1,
+  // One-off maintenance utilities (run from the editor only) — they change or delete data
+  // and have no sign-in check, so they must never be callable from the web.
+  previewSelectedStudentsRebuild: 1, rebuildSelectedStudentsFromRounds: 1,
+  previewOrphanedCompanyData: 1, cleanupOrphanedCompanyData: 1,
+  previewAddMTechToForms: 1, addMTechToSavedForms: 1, checkCourseOptions: 1
 };
 
 // Pages (and the fast route's fallback) keep calling the old names; these run the faster versions below instead.

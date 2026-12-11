@@ -47,7 +47,7 @@ const API_BLOCKED_ = {
   // and have no sign-in check, so they must never be callable from the web.
   previewSelectedStudentsRebuild: 1, rebuildSelectedStudentsFromRounds: 1,
   previewOrphanedCompanyData: 1, cleanupOrphanedCompanyData: 1,
-  previewAddMTechToForms: 1, addMTechToSavedForms: 1, checkCourseOptions: 1
+  previewAddMTechToForms: 1, addMTechToSavedForms: 1, checkCourseOptions: 1, diagnoseNoticeBoard: 1
 };
 
 // Pages (and the fast route's fallback) keep calling the old names; these run the faster versions below instead.

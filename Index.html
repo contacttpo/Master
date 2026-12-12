@@ -11773,16 +11773,27 @@ function app() {
       this.showRegistrationFormModal = true;
       this.regFormLoading = true;
       this.regFormLink = '';
-      this.loadPrivateTestLink();
       const company = this.detail.company.Company_Name;
-      this.loadNoticeBoardSettings(company);
 
       // The two reads are independent, so they run at the same time (they used to run one after the
       // other, which doubled the wait). The modal shows once both have answered.
       let optRes = null, cfgRes = null, failed = false;
+      // Safety net: if the server never answers, don't leave the window stuck on "Loading fields…".
+      // The window is closed rather than shown empty, so nothing can be saved over the real setup.
+      const watchdog = setTimeout(() => {
+        if (failed || (optRes !== null && cfgRes !== null)) return;
+        failed = true;
+        this.regFormLoading = false;
+        this.showRegistrationFormModal = false;
+        this.showToast('The registration setup is taking too long to load. Please try again in a moment.', 'error');
+      }, 30000);
       const finish = () => {
         if (failed || optRes === null || cfgRes === null) return;
+        clearTimeout(watchdog);
         this.regFormLoading = false;
+        // Optional extras (test link, Notice Board switch) load only now, so they can never hold up this window.
+        this.loadPrivateTestLink();
+        this.loadNoticeBoardSettings(company);
         this.regFormFieldOptions = optRes.success ? optRes.fields : [];
         if (optRes.success && optRes.courseOptions && optRes.branchOptionsByCourse) {
           this.regFormCourseOptions = optRes.courseOptions;
@@ -11819,6 +11830,7 @@ function app() {
       const fail = (what) => (err) => {
         if (failed) return;
         failed = true;
+        clearTimeout(watchdog);
         this.regFormLoading = false;
         this.showToast('Error loading ' + what + ': ' + (err && err.message ? err.message : err), 'error');
       };

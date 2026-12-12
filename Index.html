@@ -4024,11 +4024,18 @@
                     </label>
 
                     <div class="mb-4 border border-slate-200 rounded-lg p-4 bg-slate-50">
-                      <p class="text-sm font-medium text-slate-700 mb-1">Eligible Courses &amp; Branches</p>
+                      <div class="flex items-center justify-between gap-3 flex-wrap mb-1">
+                        <p class="text-sm font-medium text-slate-700">Eligible Courses &amp; Branches</p>
+                        <button type="button" @click="regFormUseCompanyBranches()" class="text-xs font-medium text-indigo-600 hover:underline">
+                          Use this company's Eligible Branches
+                        </button>
+                      </div>
                       <p class="text-xs text-slate-400 mb-3">
                         Tick the courses that can register for this drive; once a course is ticked, choose which of its
                         branches are eligible. Students will only see the courses and branches you pick here. Leave
                         everything unticked to allow every course and branch.
+                        <b>This list is separate from the “Eligible Branches” on the company's details page</b> — the student form
+                        uses this one, so tick (or copy) the branches here and press Save.
                       </p>
                       <template x-for="c in regFormCourseOptions" :key="c">
                         <div class="mb-2">
@@ -11521,6 +11528,23 @@ function app() {
       if (i === -1) cur.push(b); else cur.splice(i, 1);
       m[c] = cur;
       this.regFormEligibleCourses = m;
+    },
+    // Fill the student form's course/branch ticks from the company's own "Eligible Branches"
+    // (the list on the company details page). Only branches that exist in a course below are copied.
+    regFormUseCompanyBranches() {
+      const picked = String((this.detail.company && this.detail.company.Eligible_Branches) || '')
+        .split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+      if (!picked.length) { this.showToast("This company has no Eligible Branches set on its details page yet", 'error'); return; }
+      const m = {};
+      let branches = 0;
+      (this.regFormCourseOptions || []).forEach(c => {
+        const hit = (this.regFormBranchOptionsByCourse[c] || []).filter(b => picked.indexOf(String(b).toLowerCase()) !== -1);
+        if (hit.length) { m[c] = hit; branches += hit.length; }
+      });
+      if (!branches) { this.showToast("None of the company's Eligible Branches match the form's courses", 'error'); return; }
+      this.regFormEligibleCourses = m;
+      this.showToast('Ticked ' + branches + ' branch' + (branches === 1 ? '' : 'es') + ' in ' + Object.keys(m).length +
+        ' course' + (Object.keys(m).length === 1 ? '' : 's') + ' — press Save to apply', 'success');
     },
     setRegFormBranches(c, on) {
       const m = Object.assign({}, this.regFormEligibleCourses);

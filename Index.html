@@ -4234,6 +4234,20 @@
                         <span x-show="noticeBoard.pushReady"><span x-text="noticeBoard.subscribers"></span> student phone(s) have notifications on</span>
                         <span x-show="!noticeBoard.pushReady" class="text-amber-600">Phone notifications are not set up yet</span>
                       </div>
+                      <div x-show="noticeUsage.loaded" x-cloak class="mt-3 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                          <span class="font-medium text-slate-600">Notice Board usage</span>
+                          <button type="button" @click="loadNoticeUsage()" :disabled="noticeUsage.loading" class="text-indigo-600 hover:text-indigo-800 disabled:opacity-50" x-text="noticeUsage.loading ? 'Refreshing...' : 'Refresh'"></button>
+                        </div>
+                        <div class="mt-1.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                          <div class="bg-white border border-slate-200 rounded-lg py-1.5"><div class="text-base font-semibold text-slate-700" x-text="noticeUsage.devices"></div><div>opened it</div></div>
+                          <div class="bg-white border border-slate-200 rounded-lg py-1.5"><div class="text-base font-semibold text-slate-700" x-text="noticeUsage.installed"></div><div>installed the app</div></div>
+                          <div class="bg-white border border-slate-200 rounded-lg py-1.5"><div class="text-base font-semibold text-slate-700" x-text="noticeUsage.notificationsOn"></div><div>notifications on</div></div>
+                          <div class="bg-white border border-slate-200 rounded-lg py-1.5"><div class="text-base font-semibold text-slate-700" x-text="noticeUsage.active7"></div><div>active this week</div></div>
+                        </div>
+                        <p class="mt-2" x-show="noticeUsagePlatforms()" x-text="noticeUsagePlatforms()"></p>
+                        <p class="mt-1 text-slate-400">Counts phones and browsers, not students: on an iPhone the browser and the installed app count separately. Counting started <span x-text="noticeUsage.since ? new Date(noticeUsage.since).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'with the first visit'"></span>.</p>
+                      </div>
                       <div x-show="noticeBoard.shown" class="mt-3">
                         <label class="text-xs font-medium text-slate-500">Message to students <span class="font-normal text-slate-400">(optional — shown on this drive's card with an “Updated” tag)</span></label>
                         <div class="flex items-center gap-2 mt-1">
@@ -6710,6 +6724,7 @@ function app() {
     regFormLink: '',
     noticeBoard: { loading: false, saving: false, saved: false, shown: false, url: '', note: '', noteSaving: false, subscribers: 0, pushReady: false },
     noticeNotify: true,   // also send a phone notification when posting to the Notice Board
+    noticeUsage: { loaded: false, loading: false, devices: 0, installed: 0, notificationsOn: 0, active7: 0, since: 0, phonesRegistered: 0, platforms: {} },
     noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', status: '', statusOk: true },
     companyLogo: { name: '', data: '', exact: false, uploading: false },
     ptl: { loading: false, saving: false, saved: false, link: '', testWhen: '', message: '', opensAtLocal: '', closesAtLocal: '', isActive: true, state: '', stats: null },
@@ -11813,6 +11828,22 @@ function app() {
         })
         .withFailureHandler(() => { this.noticeBoard.loading = false; })
         .getNoticeBoardSettings(this.adminToken, company);
+      this.loadNoticeUsage();
+    },
+    // How many phones have used the Notice Board (anonymous counter kept by the page itself).
+    loadNoticeUsage() {
+      this.noticeUsage.loading = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.success) this.noticeUsage = Object.assign({ loaded: true, loading: false }, res);
+          else this.noticeUsage.loading = false;
+        })
+        .withFailureHandler(() => { this.noticeUsage.loading = false; })
+        .getNoticeUsageSummary(this.adminToken);
+    },
+    noticeUsagePlatforms() {
+      const p = this.noticeUsage.platforms || {};
+      return ['Android', 'iPhone', 'Other'].filter(k => p[k]).map(k => k + ' ' + p[k].devices + ' (' + p[k].installed + ' installed)').join('  ·  ');
     },
     toggleNoticeBoard() {
       const company = this.detail.company.Company_Name;

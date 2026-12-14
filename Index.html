@@ -287,6 +287,14 @@
   aside nav button.bg-indigo-50 { background: #fff; color: #16233f; box-shadow: 0 8px 18px -8px rgba(0,0,0,.55); }
   aside nav button.bg-indigo-50 svg { background: #e3a63a !important; color: #16233f !important; }
   aside img { background: #fff; }
+  /* Notice Board is a link (<a>), not a <button>, so it missed every icon rule above: give it the same chip + hover look */
+  aside nav a { color: #ecf3f9; text-decoration: none; }
+  aside nav a:hover { background: rgba(255,255,255,.16); color: #fff; }
+  aside nav a svg {
+    box-sizing: content-box; padding: 5px; border-radius: 10px;
+    background: rgba(255,255,255,.10) !important; color: #cfe0f1 !important; box-shadow: none !important;
+  }
+  aside nav a:hover svg { background: rgba(255,255,255,.18) !important; color: #fff !important; }
   /* ---- Home stat tiles ---- */
   .stat-tile { transition: transform .12s ease, box-shadow .12s ease; }
   button.stat-tile:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -12px rgba(15,23,42,.35); }

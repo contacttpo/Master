@@ -716,6 +716,10 @@
           <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
           CRM
         </button>
+        <a href="/?page=notice" target="_blank" rel="noopener" @click="mobileNavOpen = false" title="Open the public Notice Board" class="w-full text-left text-sm font-medium rounded-lg px-3 py-2.5 transition-colors flex items-center gap-2.5 text-slate-600 hover:bg-slate-100">
+          <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+          Notice Board
+        </a>
         <button @click="goToActivityLog()" class="w-full text-left text-sm font-medium rounded-lg px-3 py-2.5 transition-colors flex items-center gap-2.5" :class="view === 'activityLog' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100'">
           <svg class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
           Activity Log
@@ -6981,6 +6985,163 @@ function app() {
         clearInterval(this.roundStudentsPollTimer);
         if (open) this.roundStudentsPollTimer = setInterval(() => this.loadRoundStudents(true), 6000);
       });
+      this.setupBackNav_();   // makes the phone's back swipe / back button move around inside the app
+    },
+
+    // ---------- Back button / back swipe ----------
+    // The system back gesture used to leave the app at once, because the app never added a history
+    // entry of its own. Now the app keeps one "guard" entry in the browser history. A back swipe
+    // lands on the entry underneath; the app then closes the top-most popup, or goes to the page you
+    // came from, and puts the guard back. Only at Home with nothing open does the next swipe leave.
+    setupBackNav_() {
+      this._navStack = [];
+      this._navRestoring = false;
+      this._backNavOn = false;
+      this._navCur = { view: this.view, company: this.navCompanyFor_(this.view) };
+      this.$watch('view', nv => this.onNavViewChanged_(nv));
+      this.$watch('manageDriveCompany', v => { if (this._navCur.view === 'manageDrive') this._navCur.company = v || ''; });
+      this.$watch('selectedCompanyName', v => { if (this._navCur.view === 'detail') this._navCur.company = v || ''; });
+      this.$watch('loggedIn', v => { if (v) this.enableBackNav_(); else this._backNavOn = false; });
+      window.addEventListener('popstate', e => this.onBackNav_(e));
+      // Any tap puts the guard back if a previous swipe had removed it (see onBackNav_).
+      document.addEventListener('pointerdown', () => this.ensureGuard_(), true);
+      if (this.loggedIn) this.enableBackNav_();
+      else {
+        // Reloaded on the sign-in page with our guard still in the history: drop it, so one swipe leaves.
+        try { if (history.state && history.state.cptGuard) history.back(); } catch (e) {}
+      }
+    },
+
+    navCompanyFor_(v) {
+      return v === 'detail' ? (this.selectedCompanyName || '') : (v === 'manageDrive' ? (this.manageDriveCompany || '') : '');
+    },
+
+    enableBackNav_() {
+      if (this._backNavOn) return;
+      this._backNavOn = true;
+      try {
+        const st = history.state || {};
+        if (!st.cptGuard) {
+          history.replaceState(Object.assign({}, st, { cptBase: 1 }), '');
+          history.pushState({ cptGuard: 1 }, '');
+        }
+      } catch (e) {}
+    },
+
+    ensureGuard_() {
+      if (!this._backNavOn) return;
+      try {
+        const st = history.state || {};
+        if (st.cptBase && !st.cptGuard) history.pushState({ cptGuard: 1 }, '');
+      } catch (e) {}
+    },
+
+    // Remembers the page you were on, so back can return to it. Home is the starting point: reaching it clears the trail.
+    onNavViewChanged_(nv) {
+      if (nv === 'home') {
+        this._navStack = [];
+      } else if (!this._navRestoring) {
+        const prev = this._navCur;
+        if (prev && prev.view && prev.view !== nv && prev.view !== 'form') {
+          const top = this._navStack[this._navStack.length - 1];
+          if (!top || top.view !== prev.view || (top.company || '') !== (prev.company || '')) this._navStack.push({ view: prev.view, company: prev.company || '' });
+          if (this._navStack.length > 25) this._navStack.shift();
+        }
+      }
+      this._navCur = { view: nv, company: this.navCompanyFor_(nv) };
+      if (!this._navRestoring) this.ensureGuard_();   // while going back, onBackNav_ puts the guard back itself
+    },
+
+    onBackNav_(e) {
+      if (!this._backNavOn) return;
+      const st = (e && e.state) || history.state || {};
+      if (!st.cptBase) return;                      // moving forward again, or an unrelated entry
+      let handled = false;
+      try { handled = this.backNavStep_(); } catch (err) { handled = false; }
+      if (handled) { this.ensureGuard_(); return; }
+      // Home and nothing open: hint only. The guard stays off, so a second swipe really leaves the app.
+      this.showToast('Swipe back again to exit', 'success');
+      clearTimeout(this._guardTimer);
+      this._guardTimer = setTimeout(() => this.ensureGuard_(), 2600);
+    },
+
+    // One back step. Returns true when it did something inside the app.
+    backNavStep_() {
+      // The forced "set a new password" box can't be dismissed.
+      if (this.loggedIn && this.showPasswordReset) {
+        if (!this.mustResetPassword) this.showPasswordReset = false;
+        return true;
+      }
+      // 1) the top-most popup
+      const top = this.navTopOverlay_();
+      if (top) {
+        if (top.expr === 'rollCall.active') { this.showToast('Stop or finish the roll call first', 'success'); return true; }
+        if (top.expr === 'driveBoard') { this.closeDriveBoard(); return true; }
+        const scope = window.Alpine ? window.Alpine.$data(top.el) : null;
+        if (scope) { this.navSet_(scope, top.expr, false); return true; }
+      }
+      if (this.globalSearchOpen) { this.globalSearchOpen = false; return true; }
+      // 2) inside Form Builder: from the editor / responses back to the list
+      if (this.view === 'formBuilder' && window.Alpine) {
+        const sec = document.querySelector('section[x-data="formBuilderMgr()"]');
+        const d = sec ? window.Alpine.$data(sec) : null;
+        if (d && d.mode && d.mode !== 'list' && typeof d.backToList === 'function') { d.backToList(); return true; }
+      }
+      // 3) the page you came from
+      if (this.view !== 'home') {
+        while (this._navStack.length) {
+          const snap = this._navStack.pop();
+          if (snap.view === this._navCur.view && (snap.company || '') === (this._navCur.company || '')) continue;
+          this.navRestore_(snap);
+          return true;
+        }
+        this.navRestore_({ view: 'home' });
+        return true;
+      }
+      return false;
+    },
+
+    // The open popup that sits on top (highest layer), found by its x-show flag.
+    navTopOverlay_() {
+      if (!window.Alpine) return null;
+      let best = null, bestZ = -1;
+      document.querySelectorAll('[x-show]').forEach(el => {
+        if (!el.classList.contains('fixed') || !el.classList.contains('inset-0')) return;
+        const expr = (el.getAttribute('x-show') || '').trim();
+        if (!/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*$/.test(expr)) return;
+        let open = false;
+        try { open = !!this.navGet_(window.Alpine.$data(el), expr); } catch (e) { return; }
+        if (!open) return;
+        const z = parseInt(window.getComputedStyle(el).zIndex, 10) || 0;
+        if (z >= bestZ) { best = { el: el, expr: expr }; bestZ = z; }
+      });
+      return best;
+    },
+    navGet_(obj, path) { return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj); },
+    navSet_(obj, path, val) {
+      const parts = path.split('.'), last = parts.pop();
+      const target = parts.reduce((o, k) => o[k], obj);
+      target[last] = val;
+    },
+
+    navRestore_(snap) {
+      this._navRestoring = true;
+      const c = snap.company || '';
+      switch (snap.view) {
+        case 'dashboard':    this.goToDashboard(); break;
+        case 'branches':     this.goToBranches(); break;
+        case 'volunteers':   this.goToVolunteers(); break;
+        case 'liveOverview': this.goToLiveOverview(); break;
+        case 'activityLog':  this.goToActivityLog(); break;
+        case 'formBuilder':  this.goToFormBuilder(); break;
+        case 'crm':          this.goToCrm(); break;
+        case 'manageDrive':  this.goToManageDrive(); if (c) this.openCompanyForManageDrive(c); break;
+        case 'detail':       if (c) this.openCompany(c); else this.goToDashboard(); break;
+        default:             this.goToHome();
+      }
+      this.mobileNavOpen = false;
+      this._navCur = { view: this.view, company: this.navCompanyFor_(this.view) };
+      setTimeout(() => { this._navRestoring = false; }, 0);
     },
 
     // Puts the admin back on the page they were on before a refresh.

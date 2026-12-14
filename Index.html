@@ -3609,6 +3609,10 @@
                 <input type="text" x-model="noticeResults.message" maxlength="300" placeholder="e.g. Shortlisted students report to Lab 2 at 10 AM on Monday"
                   class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
               </div>
+              <label class="mt-3 flex items-center gap-2 text-xs text-slate-500 cursor-pointer">
+                <input type="checkbox" x-model="noticeNotify" class="rounded border-slate-300 text-indigo-600">
+                <span>Also send a phone notification to students</span>
+              </label>
               <div class="mt-3 flex items-center gap-3 flex-wrap">
                 <button type="button" @click="publishNoticeResult()" :disabled="noticeResults.publishing || !noticeResults.round"
                   class="bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-700 hover:to-indigo-600 text-white text-sm font-medium px-6 py-2 rounded-lg transition disabled:opacity-50">
@@ -4217,6 +4221,14 @@
                           <span x-text="noticeBoard.saving ? 'Saving...' : (noticeBoard.shown ? 'On the Notice Board  ✓  (click to remove)' : 'Show on Notice Board')"></span>
                         </button>
                         <span x-show="!regFormLink" class="text-xs text-amber-600">Save the registration form first.</span>
+                      </div>
+                      <div class="mt-3 flex items-center gap-x-4 gap-y-1 flex-wrap text-xs text-slate-500">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                          <input type="checkbox" x-model="noticeNotify" class="rounded border-slate-300 text-indigo-600">
+                          <span>Also send a phone notification when I switch it on or post a message</span>
+                        </label>
+                        <span x-show="noticeBoard.pushReady"><span x-text="noticeBoard.subscribers"></span> student phone(s) have notifications on</span>
+                        <span x-show="!noticeBoard.pushReady" class="text-amber-600">Phone notifications are not set up yet</span>
                       </div>
                       <div x-show="noticeBoard.shown" class="mt-3">
                         <label class="text-xs font-medium text-slate-500">Message to students <span class="font-normal text-slate-400">(optional — shown on this drive's card with an “Updated” tag)</span></label>
@@ -6692,7 +6704,8 @@ function app() {
     // (see closesAtLocalToIso_ / isoToClosesAtLocal_).
     regFormClosesAtLocal: '',
     regFormLink: '',
-    noticeBoard: { loading: false, saving: false, saved: false, shown: false, url: '', note: '', noteSaving: false },
+    noticeBoard: { loading: false, saving: false, saved: false, shown: false, url: '', note: '', noteSaving: false, subscribers: 0, pushReady: false },
+    noticeNotify: true,   // also send a phone notification when posting to the Notice Board
     noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', status: '', statusOk: true },
     companyLogo: { name: '', data: '', exact: false, uploading: false },
     ptl: { loading: false, saving: false, saved: false, link: '', testWhen: '', message: '', opensAtLocal: '', closesAtLocal: '', isActive: true, state: '', stats: null },
@@ -11631,10 +11644,10 @@ function app() {
 
     // ---- Public Notice Board (one link for students listing every open form) ----
     loadNoticeBoardSettings(company) {
-      this.noticeBoard = { loading: true, saving: false, saved: false, shown: false, url: '', note: '', noteSaving: false };
+      this.noticeBoard = { loading: true, saving: false, saved: false, shown: false, url: '', note: '', noteSaving: false, subscribers: 0, pushReady: false };
       google.script.run
         .withSuccessHandler(res => {
-          if (res && res.success) this.noticeBoard = { loading: false, saving: false, saved: !!res.saved, shown: !!res.shown, url: res.boardUrl || '', note: res.note || '', noteSaving: false };
+          if (res && res.success) this.noticeBoard = { loading: false, saving: false, saved: !!res.saved, shown: !!res.shown, url: res.boardUrl || '', note: res.note || '', noteSaving: false, subscribers: res.subscribers || 0, pushReady: !!res.pushReady };
           else this.noticeBoard.loading = false;
         })
         .withFailureHandler(() => { this.noticeBoard.loading = false; })
@@ -11660,7 +11673,7 @@ function app() {
           this.noticeBoard.saving = false;
           this.showToast('Error: ' + (err && err.message ? err.message : err), 'error');
         })
-        .setNoticeBoardVisibility(this.adminToken, company, want);
+        .setNoticeBoardVisibility(this.adminToken, company, want, this.noticeNotify);
     },
     saveNoticeNote() {
       const company = this.detail.company.Company_Name;
@@ -11674,7 +11687,7 @@ function app() {
           } else this.showToast((res && res.message) || 'Could not post the update', 'error');
         })
         .withFailureHandler(err => { this.noticeBoard.noteSaving = false; this.showToast('Error: ' + (err && err.message ? err.message : err), 'error'); })
-        .setNoticeBoardNote(this.adminToken, company, this.noticeBoard.note);
+        .setNoticeBoardNote(this.adminToken, company, this.noticeBoard.note, this.noticeNotify);
     },
     // ---- Round results on the Notice Board (company details page) ----
     toggleNoticeResultsCard() {
@@ -11697,8 +11710,9 @@ function app() {
         .withFailureHandler(() => { this.noticeResults.loading = false; })
         .listNoticeResultsForCompany(this.adminToken, company);
     },
-    publishNoticeResult() {
+    publishNoticeResult(notifyOverride) {
       const nr = this.noticeResults;
+      const notify = (notifyOverride === undefined || notifyOverride === null || typeof notifyOverride === 'object') ? this.noticeNotify : notifyOverride;
       if (!nr.round) { this.showToast('Choose a round first', 'error'); return; }
       const company = this.detail.company.Company_Name;
       nr.publishing = true; nr.status = '';
@@ -11723,13 +11737,13 @@ function app() {
           nr.statusOk = false;
           this.showToast(nr.status, 'error');
         })
-        .publishRoundResultToNotice(this.adminToken, company, nr.round, nr.show, nr.message);
+        .publishRoundResultToNotice(this.adminToken, company, nr.round, nr.show, nr.message, notify);
     },
     republishNoticeResult(p) {
       this.noticeResults.round = p.round;
       this.noticeResults.show = p.show;
       this.noticeResults.message = p.message || '';
-      this.publishNoticeResult();
+      this.publishNoticeResult(false);      // refreshing a list should not buzz every phone again
     },
     noticeResultFor(round) {
       const r = String(round || '').trim().toLowerCase();

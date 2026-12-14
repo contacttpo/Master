@@ -6,6 +6,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Placement Notice Board</title>
 <meta name="claude:search" content="Public placement notice board. Lists every open company registration form with the company logo, eligible courses, the last date to register and a Register Now button that switches itself off when the deadline passes.">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#4f46e5">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Notice Board">
 <script src="/gas-shim.js"></script>
 <style>
   :root {
@@ -105,6 +111,26 @@
   .elig-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px; }
   .elig-course { font-size: .76rem; font-weight: 700; margin-right: 2px; }
   .chip.br { font-size: .68rem; padding: 2px 7px; font-weight: 600; }
+  [hidden] { display: none !important; }
+  .appbox { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 0 0 14px; }
+  .appbox p { margin: 0 0 10px; font-size: .84rem; color: var(--muted); }
+  .appbox .btn { margin-top: 0; }
+  .appbox .line { font-size: .85rem; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .linkbtn { background: none; border: 0; color: var(--brand); cursor: pointer; font-size: .8rem; text-decoration: underline; padding: 0; }
+  .btn.sec { background: transparent; color: var(--brand); border: 1px solid var(--line); margin-top: 10px; }
+  .btn.sec:hover { background: var(--chip-bg); }
+  .modal { position: fixed; inset: 0; background: rgba(15,23,42,.55); display: flex; align-items: flex-end; justify-content: center; z-index: 30; }
+  @media (min-width: 560px) { .modal { align-items: center; padding: 16px; } }
+  .dlg { background: var(--card); color: var(--text); width: 100%; max-width: 440px; border-radius: 20px 20px 0 0; position: relative;
+    padding: 22px 18px calc(20px + env(safe-area-inset-bottom, 0px)); max-height: 90vh; overflow: auto; }
+  @media (min-width: 560px) { .dlg { border-radius: 20px; } }
+  .dlg h3 { margin: 0 0 6px; font-size: 1.1rem; padding-right: 28px; }
+  .dlg p { margin: 0 0 12px; font-size: .88rem; color: var(--muted); }
+  .dlg input { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 1rem; text-transform: uppercase; }
+  .dlg .err { color: var(--danger); font-size: .82rem; margin: 8px 0 0; min-height: 1.1em; }
+  .dlg ol { margin: 0 0 12px 18px; padding: 0; font-size: .88rem; line-height: 1.6; }
+  .dlg .x { position: absolute; top: 8px; right: 12px; background: none; border: 0; font-size: 1.6rem; line-height: 1; color: var(--muted); cursor: pointer; }
+  .dlg .ok { color: var(--ok); font-weight: 600; }
   footer { text-align: center; color: var(--muted); font-size: .75rem; margin-top: 24px; }
 </style>
 </head>
@@ -114,6 +140,8 @@
     <h1>Placement Notice Board</h1>
     <p>Training &amp; Placement Cell &middot; Gyan Ganga Group of Institutions</p>
   </header>
+
+  <div id="appBox" class="appbox" hidden></div>
 
   <div class="bar">
     <div class="count" id="count">&nbsp;</div>
@@ -128,6 +156,12 @@
     <p class="foot-line" id="boardUpdated"></p>
     <p class="foot-line" id="updated"></p>
   </footer>
+</div>
+<div class="modal" id="instModal" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="instTitle">
+    <button class="x" id="instClose" type="button" aria-label="Close">&times;</button>
+    <div id="instBody"></div>
+  </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -532,10 +566,271 @@
       .getNoticeBoardData();
   }
 
+
+  // =====================================================================
+  //  Install on the phone + notifications
+  // =====================================================================
+  var LS_ENROLL = 'nb_enroll', LS_NAME = 'nb_name', LS_REG = 'nb_reg_t';
+  var appBox = document.getElementById('appBox');
+  var modal = document.getElementById('instModal');
+  var modalBody = document.getElementById('instBody');
+  var UA = navigator.userAgent || '';
+  var isIOS = /iphone|ipad|ipod/i.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var isSafari = /safari/i.test(UA) && !/crios|fxios|edgios|opios|chrome|android/i.test(UA);
+  var isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  // Only on the real website (https). Inside the Apps Script fallback page none of this can work, so it stays hidden.
+  var hostOk = location.protocol === 'https:' && !/(^|\.)(script\.google\.com|googleusercontent\.com)$/.test(location.hostname);
+  var swOk = hostOk && ('serviceWorker' in navigator);
+  var pushOk = swOk && ('PushManager' in window) && ('Notification' in window);
+  var swReg = null, pushOn = false, deferredPrompt = null, installedNow = false;
+
+  function lsStr(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lsPut(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function maskEnroll(e) { return e && e.length > 4 ? '\u2022\u2022\u2022\u2022' + e.slice(-4) : (e || ''); }
+  function gs(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      var r = google.script.run.withSuccessHandler(resolve).withFailureHandler(function (e) { reject(e); });
+      r[fn].apply(r, args);
+    });
+  }
+  function urlB64ToUint8(b64) {
+    var pad = '='.repeat((4 - b64.length % 4) % 4);
+    var raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function platformLabel() { return (isIOS ? 'iPhone' : (/android/i.test(UA) ? 'Android' : 'Other')) + (isStandalone ? ' app' : ' browser'); }
+
+  // Red dot / number on the app icon goes away as soon as the student looks at the board.
+  function clearBadge() {
+    try { if (navigator.clearAppBadge) navigator.clearAppBadge(); } catch (e) {}
+    try { if (swReg && swReg.getNotifications) swReg.getNotifications().then(function (l) { l.forEach(function (n) { n.close(); }); }).catch(function () {}); } catch (e) {}
+  }
+
+  // ---------- the box at the top of the page ----------
+  function renderAppBox() {
+    if (!swOk) { appBox.hidden = true; return; }
+    appBox.hidden = false;
+    appBox.innerHTML = '';
+    var enrolled = lsStr(LS_ENROLL);
+
+    if (isStandalone) {
+      if (pushOn) {
+        var line = el('div', 'line');
+        line.appendChild(el('span', '', '\ud83d\udd14 Notifications are on' + (enrolled ? ' for ' + maskEnroll(enrolled) : '')));
+        var off = el('button', 'linkbtn', 'Turn off'); off.type = 'button'; off.onclick = disableNotifications;
+        line.appendChild(off); appBox.appendChild(line);
+      } else if (!pushOk) {
+        appBox.appendChild(el('p', '', isIOS ? 'To get notifications on this iPhone, update it to iOS 16.4 or newer.' : 'This phone does not support notifications.'));
+      } else if (Notification.permission === 'denied') {
+        appBox.appendChild(el('p', '', 'Notifications are blocked for this app. Turn them on in your phone\u2019s Settings \u2192 Notifications \u2192 Notice Board.'));
+      } else {
+        appBox.appendChild(el('p', '', 'Get a phone notification whenever a new drive, result or update is posted.'));
+        var on = el('button', 'btn', '\ud83d\udd14 Turn on notifications'); on.type = 'button'; on.onclick = enableNotifications;
+        appBox.appendChild(on);
+      }
+      return;
+    }
+
+    // opened in a normal browser tab
+    appBox.appendChild(el('p', '', 'Get new drives, last dates and results as a notification on your phone \u2014 like an app.'));
+    var inst = el('button', 'btn', '\ud83d\udcf2 Click here to install this Notice Board on your phone');
+    inst.type = 'button'; inst.onclick = function () { openModal(); showEnrollStep('install'); };
+    appBox.appendChild(inst);
+    if (pushOn) {
+      var l2 = el('div', 'line'); l2.style.marginTop = '10px';
+      l2.appendChild(el('span', '', '\ud83d\udd14 Notifications are on in this browser'));
+      var off2 = el('button', 'linkbtn', 'Turn off'); off2.type = 'button'; off2.onclick = disableNotifications;
+      l2.appendChild(off2); appBox.appendChild(l2);
+    }
+  }
+
+  // ---------- the pop-up ----------
+  function openModal() { modal.hidden = false; }
+  function closeModal() { modal.hidden = true; modalBody.innerHTML = ''; }
+  document.getElementById('instClose').onclick = closeModal;
+  modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+
+  function title(t) { var h = el('h3', '', t); h.id = 'instTitle'; return h; }
+
+  function showEnrollStep(mode) {
+    modalBody.innerHTML = '';
+    modalBody.appendChild(title(mode === 'notify' ? 'Turn on notifications' : 'Install the Notice Board'));
+    modalBody.appendChild(el('p', '', 'Please type your enrollment number to continue. It lets the T&P Cell know this phone belongs to a student.'));
+    var input = document.createElement('input');
+    input.type = 'text'; input.placeholder = 'Enrollment number'; input.autocomplete = 'off';
+    input.setAttribute('autocapitalize', 'characters'); input.setAttribute('autocorrect', 'off'); input.spellcheck = false;
+    input.value = lsStr(LS_ENROLL);
+    modalBody.appendChild(input);
+    var err = el('div', 'err'); modalBody.appendChild(err);
+    var go = el('button', 'btn', 'Continue'); go.type = 'button'; go.style.marginTop = '12px';
+    modalBody.appendChild(go);
+
+    function submit() {
+      var v = input.value.trim();
+      if (!v) { err.textContent = 'Please type your enrollment number.'; return; }
+      go.disabled = true; go.textContent = 'Checking\u2026'; err.textContent = '';
+      gs('verifyNoticeEnrollment', v).then(function (res) {
+        go.disabled = false; go.textContent = 'Continue';
+        if (!res || !res.success) { err.textContent = (res && res.message) || 'Could not check right now. Please try again.'; return; }
+        if (!res.ok) { err.textContent = res.message || 'We could not find this enrollment number.'; return; }
+        lsPut(LS_ENROLL, res.enrollment); lsPut(LS_NAME, res.firstName || '');
+        if (mode === 'notify') showNotifyStep(); else showInstallStep();
+      }).catch(function () { go.disabled = false; go.textContent = 'Continue'; err.textContent = 'Could not check right now. Please check your internet and try again.'; });
+    }
+    go.onclick = submit;
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    setTimeout(function () { try { input.focus(); } catch (e) {} }, 50);
+  }
+
+  function greeting() { var n = lsStr(LS_NAME); return n ? 'Thank you, ' + n + '!' : 'Thank you!'; }
+
+  function showInstallStep() {
+    modalBody.innerHTML = '';
+    modalBody.appendChild(title('Install the Notice Board'));
+    modalBody.appendChild(el('p', '', greeting() + ' Now add the Notice Board to your phone.'));
+
+    if (isStandalone || installedNow) {
+      modalBody.appendChild(el('p', 'ok', 'The Notice Board is installed on this phone.'));
+    } else if (deferredPrompt) {
+      var b = el('button', 'btn', 'Install on this phone'); b.type = 'button';
+      b.onclick = function () {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(function (c) {
+          deferredPrompt = null;
+          if (c && c.outcome === 'accepted') { installedNow = true; showInstalledStep(); }
+          else showInstallStep();
+        });
+      };
+      modalBody.appendChild(b);
+    } else if (isIOS) {
+      if (!isSafari) {
+        modalBody.appendChild(el('p', '', 'On an iPhone this works only in Safari. Please open this same link in Safari, then tap the install button again.'));
+      } else {
+        var ol = document.createElement('ol');
+        ['Tap the Share button (the square with an arrow) at the bottom of Safari.',
+         'Scroll down and tap \u201cAdd to Home Screen\u201d.',
+         'Tap \u201cAdd\u201d. The Notice Board icon appears on your home screen.',
+         'Open it from the home screen and tap \u201cTurn on notifications\u201d (needs iOS 16.4 or newer).'
+        ].forEach(function (t) { ol.appendChild(el('li', '', t)); });
+        modalBody.appendChild(ol);
+      }
+    } else {
+      var ol2 = document.createElement('ol');
+      ['Tap the browser menu (\u22ee or \u2026) at the top or bottom of your screen.',
+       'Tap \u201cInstall app\u201d or \u201cAdd to Home screen\u201d.',
+       'Open the Notice Board from your home screen and tap \u201cTurn on notifications\u201d.'
+      ].forEach(function (t) { ol2.appendChild(el('li', '', t)); });
+      modalBody.appendChild(ol2);
+    }
+
+    if (pushOk && !isIOS && !pushOn) {
+      var only = el('button', 'btn sec', 'Skip installing \u2014 just turn on notifications'); only.type = 'button';
+      only.onclick = showNotifyStep; modalBody.appendChild(only);
+    }
+    var done = el('button', 'btn sec', 'Close'); done.type = 'button'; done.onclick = closeModal; modalBody.appendChild(done);
+  }
+
+  function showInstalledStep() {
+    modalBody.innerHTML = '';
+    modalBody.appendChild(title('Installed'));
+    modalBody.appendChild(el('p', 'ok', 'The Notice Board is now on your phone.'));
+    modalBody.appendChild(el('p', '', 'Open it from your home screen and tap \u201cTurn on notifications\u201d, so you are told about every new drive and result.'));
+    var c = el('button', 'btn', 'Done'); c.type = 'button'; c.onclick = closeModal; modalBody.appendChild(c);
+  }
+
+  function showNotifyStep() {
+    modalBody.innerHTML = '';
+    modalBody.appendChild(title('Turn on notifications'));
+    modalBody.appendChild(el('p', '', greeting() + ' Tap the button, then choose \u201cAllow\u201d when your phone asks.'));
+    var b = el('button', 'btn', '\ud83d\udd14 Turn on notifications'); b.type = 'button';
+    b.onclick = enableNotifications; modalBody.appendChild(b);
+    var err = el('div', 'err'); err.id = 'instErr'; modalBody.appendChild(err);
+  }
+  function modalError(msg) {
+    var e = document.getElementById('instErr');
+    if (e && !modal.hidden) e.textContent = msg; else toast(msg);
+  }
+
+  // ---------- notifications on / off ----------
+  function enableNotifications() {
+    if (!pushOk) { toast('This phone or browser does not support notifications.'); return; }
+    var enroll = lsStr(LS_ENROLL);
+    if (!enroll) { openModal(); showEnrollStep('notify'); return; }
+    // The permission question has to be asked straight from the tap, before anything slow happens.
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') { modalError('Notifications were not allowed. You can allow them in your phone\u2019s settings for this site.'); renderAppBox(); return; }
+      return gs('getNoticePushConfig').then(function (cfg) {
+        if (!cfg || !cfg.enabled || !cfg.publicKey) { modalError('Notifications are not switched on by the T&P Cell yet. Please try again later.'); return; }
+        return (swReg ? Promise.resolve(swReg) : navigator.serviceWorker.ready).then(function (reg) {
+          return reg.pushManager.getSubscription().then(function (existing) {
+            return existing ? existing.unsubscribe().catch(function () {}) : null;
+          }).then(function () {
+            return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(cfg.publicKey) });
+          });
+        }).then(function (sub) {
+          return gs('registerNoticeSubscriber', enroll, JSON.stringify(sub), platformLabel()).then(function (r) {
+            if (!r || !r.success) { sub.unsubscribe().catch(function () {}); modalError((r && r.message) || 'Could not turn on notifications. Please try again.'); return; }
+            pushOn = true; lsPut(LS_REG, String(Date.now()));
+            if (!modal.hidden) closeModal();
+            toast('Notifications are on \u2014 you will be told about new drives and results.');
+            renderAppBox();
+          });
+        });
+      });
+    }).catch(function (e) {
+      modalError('Could not turn on notifications. ' + (e && e.message ? e.message : ''));
+    });
+  }
+
+  function disableNotifications() {
+    if (!swReg) return;
+    swReg.pushManager.getSubscription().then(function (sub) {
+      if (!sub) return null;
+      var ep = sub.endpoint;
+      return sub.unsubscribe().then(function () { return gs('unregisterNoticeSubscriber', ep).catch(function () {}); });
+    }).then(function () { pushOn = false; lsDel(LS_REG); toast('Notifications are off'); renderAppBox(); })
+      .catch(function () { toast('Could not turn notifications off. Please try again.'); });
+  }
+
+  // ---------- start-up ----------
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferredPrompt = e; });
+  window.addEventListener('appinstalled', function () {
+    installedNow = true; deferredPrompt = null;
+    if (!modal.hidden) showInstalledStep();
+    renderAppBox();
+  });
+
+  if (swOk) {
+    navigator.serviceWorker.register('/sw.js').then(function (reg) {
+      swReg = reg;
+      clearBadge();
+      if (pushOk && Notification.permission === 'granted') {
+        reg.pushManager.getSubscription().then(function (sub) {
+          pushOn = !!sub;
+          // Keep the phone's record fresh (once a day), so removed phones are easy to tell apart.
+          var enroll = lsStr(LS_ENROLL), last = Number(lsStr(LS_REG) || 0);
+          if (sub && enroll && Date.now() - last > 86400000) {
+            gs('registerNoticeSubscriber', enroll, JSON.stringify(sub), platformLabel()).then(function (r) { if (r && r.success) lsPut(LS_REG, String(Date.now())); }).catch(function () {});
+          }
+          renderAppBox();
+        }).catch(function () { renderAppBox(); });
+      } else { renderAppBox(); }
+    }).catch(function () { appBox.hidden = true; });
+    // A notification arrived while the board is open: refresh it right away.
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      if (e.data && e.data.type === 'notice-update') { load(); if (!document.hidden) setTimeout(clearBadge, 1500); }
+    });
+  }
+  renderAppBox();
+
   refreshBtn.addEventListener('click', function () { load(true); });
   setInterval(tick, 5000);                                                  // buttons switch off on their own at the deadline
   setInterval(function () { if (!document.hidden) load(); }, REFRESH_MS);   // pick up anything the T&P Cell posted or changed
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && loadedOnce) load(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { clearBadge(); if (loadedOnce) load(); } });
 
   // Show what this device saw last time right away, then update it.
   logos = lsGet(LS_LOGOS) || {};

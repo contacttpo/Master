@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Notification key generator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body{font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:720px;margin:32px auto;padding:0 16px;color:#0f172a}
+  button{background:#4f46e5;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:1rem;cursor:pointer}
+  textarea{width:100%;font-family:ui-monospace,Consolas,monospace;font-size:.85rem;padding:10px;border:1px solid #cbd5e1;border-radius:8px;min-height:64px}
+  .box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin:14px 0}
+  .warn{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+  label{font-weight:600;display:block;margin:10px 0 4px}
+</style></head><body>
+<h1>Notification keys (one time)</h1>
+<p>This page runs <b>only in your browser</b> — nothing is sent anywhere. Click the button, copy the three values into
+Vercel and Apps Script as explained in the setup steps, then close this page. You only ever do this once.</p>
+<button id="go">Generate keys</button>
+<div id="out" hidden>
+  <label>1. Public key <small>(Vercel: VAPID_PUBLIC_KEY &nbsp;and&nbsp; Apps Script: NOTICE_VAPID_PUBLIC)</small></label>
+  <textarea id="pub" readonly></textarea>
+  <label>2. Private key <small>(Vercel: VAPID_PRIVATE_KEY only)</small></label>
+  <textarea id="priv" readonly></textarea>
+  <label>3. Secret <small>(Vercel: NOTIFY_SECRET &nbsp;and&nbsp; Apps Script: NOTICE_PUSH_SECRET — the same text in both)</small></label>
+  <textarea id="sec" readonly></textarea>
+  <div class="box warn"><b>Keep the private key and the secret private.</b> Do not post them in WhatsApp groups or send them to anyone.
+  If you ever lose them, generate new ones and repeat the setup (students then turn notifications on again).</div>
+</div>
+<script>
+function b64url(bytes){var s='';bytes.forEach(function(b){s+=String.fromCharCode(b)});return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+function fromB64url(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var r=atob(s),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a;}
+document.getElementById('go').onclick=async function(){
+  var kp=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  var jwk=await crypto.subtle.exportKey('jwk',kp.privateKey);
+  var x=fromB64url(jwk.x), y=fromB64url(jwk.y), pub=new Uint8Array(65);
+  pub[0]=4; pub.set(x,1); pub.set(y,33);
+  document.getElementById('pub').value=b64url(pub);
+  document.getElementById('priv').value=jwk.d;
+  var r=new Uint8Array(32); crypto.getRandomValues(r);
+  document.getElementById('sec').value=b64url(r);
+  document.getElementById('out').hidden=false;
+};
+</script></body></html>

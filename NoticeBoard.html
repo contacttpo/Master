@@ -4,10 +4,10 @@
 <base target="_top">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Placement Notice Board</title>
+<title>Placement Notice Board – Gyan Ganga Group of Institutions</title>
 <meta name="claude:search" content="Public placement notice board. Lists every open company registration form with the company logo, eligible courses, the last date to register and a Register Now button that switches itself off when the deadline passes.">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#4f46e5">
+<meta name="theme-color" content="#16233f">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -16,50 +16,56 @@
 <style>
   :root {
     --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b; --line: #e2e8f0;
-    --brand: #4f46e5; --brand-dark: #4338ca; --ok: #047857; --warn: #b45309; --danger: #b91c1c;
-    --chip-bg: #eef2ff; --chip-text: #4338ca; --disabled-bg: #e2e8f0; --disabled-text: #64748b;
-    --logo-bg: #ffffff;
+    --brand: #1f4fa3; --brand-dark: #173c80; --ok: #047857; --warn: #b45309; --danger: #b91c1c;
+    --chip-bg: #e8f0fb; --chip-text: #1f4fa3; --disabled-bg: #e2e8f0; --disabled-text: #64748b;
+    --logo-bg: #eef2f8; --navy: #16233f; --navy2: #24437d; --gold: #e3a63a; --gold-dark: #cf9226; --tint: #f4f7fc;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #0b1220; --card: #111a2e; --text: #e5e7eb; --muted: #94a3b8; --line: #22304a;
-      --brand: #6366f1; --brand-dark: #818cf8; --ok: #34d399; --warn: #fbbf24; --danger: #f87171;
-      --chip-bg: #1e2a4a; --chip-text: #a5b4fc; --disabled-bg: #1f2a44; --disabled-text: #7c8aa5;
-      --logo-bg: #ffffff;
+      --brand: #5b8def; --brand-dark: #7ca3f5; --ok: #34d399; --warn: #fbbf24; --danger: #f87171;
+      --chip-bg: #1a2a4a; --chip-text: #a9c4f7; --disabled-bg: #1f2a44; --disabled-text: #7c8aa5;
+      --logo-bg: #e6ecf5; --tint: #16223a;
       color-scheme: dark;
     }
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-  body { padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); min-height: 100vh; }
-  .wrap { max-width: 640px; margin: 0 auto; padding: 20px 16px 40px; }
+  body { padding: 0 0 env(safe-area-inset-bottom, 0px); min-height: 100vh; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px 16px 40px; }
 
-  header { text-align: center; padding: 8px 0 18px; }
-  header h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.01em; }
-  header p { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; }
+  .hero { background: linear-gradient(135deg, var(--navy) 0%, var(--navy2) 100%); color: #fff; text-align: center;
+    padding: calc(22px + env(safe-area-inset-top, 0px)) 16px 22px; border-bottom: 4px solid var(--gold);
+    box-shadow: 0 8px 22px -12px rgba(15,23,42,.6); }
+  .hero .l1 { margin: 0; font-size: .95rem; font-weight: 600; letter-spacing: .02em; color: #dbe6f7; }
+  .hero h1 { margin: 4px 0 0; font-size: 1.65rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.15; }
+  .hero h1 span { color: var(--gold); }
 
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; }
-  .bar .count { font-size: 0.9rem; font-weight: 600; }
+  .bar .count { font-size: 0.9rem; font-weight: 700; color: var(--text); }
   .bar .count span { color: var(--muted); font-weight: 400; }
   .refresh { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 999px;
     font-size: 0.8rem; padding: 6px 12px; cursor: pointer; }
   .refresh:disabled { opacity: .5; cursor: default; }
 
-  h2.section { margin: 22px 0 10px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  h2.section { margin: 24px 0 10px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+  h2.section::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 
-  .card { display: flex; gap: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 16px;
-    padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(15,23,42,.05); }
-  .card.closed { opacity: .72; }
-  .logo { flex: 0 0 64px; width: 64px; height: 64px; border-radius: 14px; background: var(--logo-bg); border: 1px solid var(--line);
+  .card { display: block; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--gold); border-radius: 16px;
+    padding: 14px 16px 16px; margin-bottom: 14px; box-shadow: 0 6px 18px -10px rgba(22,35,63,.35); }
+  .card.closed { opacity: .72; border-top-color: var(--disabled-text); }
+  .card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  .logo { height: 60px; min-width: 60px; max-width: 190px; padding: 6px 12px; border-radius: 12px; background: var(--logo-bg); border: 1px solid var(--line);
     display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  .logo img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
-  .logo .initials { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
-    color: #fff; font-weight: 700; font-size: 1.35rem; }
-  .body { flex: 1; min-width: 0; }
+  .logo img { max-width: 166px; max-height: 46px; object-fit: contain; display: block; }
+  .logo .initials { width: 46px; height: 46px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 700; font-size: 1.15rem; }
+  .body { min-width: 0; }
   .title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .title h3 { margin: 0; font-size: 1.05rem; word-break: break-word; }
+  .title h3 { margin: 0; font-size: 1.2rem; font-weight: 800; color: var(--text); word-break: break-word; }
   .badge-new { background: #dcfce7; color: #166534; font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
   @media (prefers-color-scheme: dark) { .badge-new { background: #14532d; color: #bbf7d0; } }
   .badge-reg { background: #d1fae5; color: #065f46; font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
@@ -68,14 +74,15 @@
   .btn.done:hover { background: #065f46; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
   .chip { background: var(--chip-bg); color: var(--chip-text); font-size: .72rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
-  .deadline { margin: 10px 0 0; font-size: .85rem; }
+  .deadline { margin: 12px 0 0; font-size: .85rem; background: var(--tint); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
   .deadline .when { color: var(--muted); }
-  .left { font-weight: 600; margin-top: 2px; font-size: .82rem; }
+  .left { font-weight: 700; margin-top: 0; font-size: .82rem; }
   .left.ok { color: var(--ok); } .left.warn { color: var(--warn); } .left.danger { color: var(--danger); } .left.off { color: var(--muted); }
 
   .btn { display: block; margin-top: 12px; text-align: center; text-decoration: none; font-weight: 600; font-size: .92rem;
-    padding: 11px 14px; border-radius: 12px; background: var(--brand); color: #fff; border: 0; width: 100%; cursor: pointer; }
-  .btn:hover { background: var(--brand-dark); }
+    padding: 12px 14px; border-radius: 12px; background: var(--gold); color: var(--navy); border: 0; width: 100%; cursor: pointer; }
+  .btn:hover { background: var(--gold-dark); }
   .btn.disabled, .btn[aria-disabled="true"] { background: var(--disabled-bg); color: var(--disabled-text); cursor: not-allowed; pointer-events: none; }
 
   .state { text-align: center; color: var(--muted); padding: 40px 16px; font-size: .95rem; }
@@ -97,6 +104,7 @@
     z-index: 20; opacity: 0; pointer-events: none; transition: opacity .25s; max-width: 90vw; text-align: center; }
   .toast.show { opacity: 1; }
   .btn.ghost { background: transparent; color: var(--brand); border: 1px solid var(--line); margin-top: 10px; }
+  .btn.ghost:hover { color: var(--navy); }
   .btn.ghost:hover { background: var(--chip-bg); }
   .rmsg { margin: 8px 0 0; font-size: .82rem; color: var(--text); }
   .plist { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
@@ -113,10 +121,13 @@
   @media (prefers-color-scheme: dark) { .chip.res-sel { background: #14532d; color: #bbf7d0; } .chip.res-sl { background: #0c4a6e; color: #bae6fd; } }
   .foot-line { margin: 2px 0; }
   .elig-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px; }
-  .elig-course { font-size: .76rem; font-weight: 700; margin-right: 2px; }
+  .elig-course { font-size: .7rem; font-weight: 700; margin-right: 2px; background: var(--navy); color: #fff; padding: 2px 8px; border-radius: 6px; }
   .chip.br { font-size: .68rem; padding: 2px 7px; font-weight: 600; }
   [hidden] { display: none !important; }
-  .appbox { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 0 0 14px; }
+  .appbox { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 16px; padding: 14px; margin: 0 0 14px; }
+  .appbox.slim { padding: 8px 12px; border-radius: 12px; margin: 0 0 10px; border-left-width: 3px; }
+  .appbox.slim .line { font-size: .8rem; }
+  .appbox.slim .acts { display: flex; gap: 12px; align-items: center; }
   .appbox p { margin: 0 0 10px; font-size: .84rem; color: var(--muted); }
   .appbox .btn { margin-top: 0; }
   .appbox .line { font-size: .85rem; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -139,11 +150,11 @@
 </style>
 </head>
 <body>
+<header class="hero">
+  <p class="l1">Gyan Ganga Group of Institutions</p>
+  <h1>Placement <span>Notice Board</span></h1>
+</header>
 <div class="wrap">
-  <header>
-    <h1>Placement Notice Board</h1>
-    <p>Training &amp; Placement Cell &middot; Gyan Ganga Group of Institutions</p>
-  </header>
 
   <div id="appBox" class="appbox" hidden></div>
 
@@ -157,6 +168,7 @@
   </div>
 
   <footer>
+    <p class="foot-line"><strong>Training &amp; Placement Cell</strong> &middot; Gyan Ganga Group of Institutions</p>
     <p class="foot-line" id="boardUpdated"></p>
     <p class="foot-line" id="updated"></p>
   </footer>
@@ -327,13 +339,17 @@
 
   function driveCard(d) {
     var card = el('div', 'card');
-    card.appendChild(logoNode(d.name));
+    var top = el('div', 'card-top');
+    top.appendChild(logoNode(d.name));
+    var badges = el('div', 'badges');
+    var open = !(d.closesAt > 0 && d.closesAt <= nowMs());
+    if (open && isUpdated(d)) badges.appendChild(el('span', 'badge-upd', 'UPDATED'));
+    else if (open && d.postedAt && nowMs() - d.postedAt < 24 * 3600000) badges.appendChild(el('span', 'badge-new', 'NEW'));
+    top.appendChild(badges);
+    card.appendChild(top);
     var body = el('div', 'body');
     var title = el('div', 'title');
     title.appendChild(el('h3', '', d.name));
-    var open = !(d.closesAt > 0 && d.closesAt <= nowMs());
-    if (open && isUpdated(d)) title.appendChild(el('span', 'badge-upd', 'UPDATED'));
-    else if (open && d.postedAt && nowMs() - d.postedAt < 24 * 3600000) title.appendChild(el('span', 'badge-new', 'NEW'));
     body.appendChild(title);
 
     var elig = el('div', 'elig');
@@ -394,7 +410,7 @@
 
     // This student already registered for this drive (known once they have entered their enrollment number on this phone).
     var isReg = !!myReg[normCo(d.name)];
-    var titleBox = card.querySelector('.title'), regBadge = card.querySelector('[data-reg]');
+    var titleBox = card.querySelector('.badges'), regBadge = card.querySelector('[data-reg]');
     if (isReg && !regBadge && titleBox) { var rb = el('span', 'badge-reg', '\u2713 REGISTERED'); rb.setAttribute('data-reg', '1'); titleBox.appendChild(rb); }
     if (!isReg && regBadge) regBadge.parentNode.removeChild(regBadge);
     if (isReg && !closed) { btn.textContent = 'You are registered \u2713  \u00b7  View details'; btn.classList.add('done'); }
@@ -406,11 +422,15 @@
 
   function resultCard(r) {
     var card = el('div', 'card');
-    card.appendChild(logoNode(r.company));
+    var top = el('div', 'card-top');
+    top.appendChild(logoNode(r.company));
+    var badges = el('div', 'badges');
+    if (nowMs() - r.updatedAt < 24 * 3600000) badges.appendChild(el('span', 'badge-new', 'NEW'));
+    top.appendChild(badges);
+    card.appendChild(top);
     var body = el('div', 'body');
     var title = el('div', 'title');
     title.appendChild(el('h3', '', r.company + ' \u2014 ' + r.round));
-    if (nowMs() - r.updatedAt < 24 * 3600000) title.appendChild(el('span', 'badge-new', 'NEW'));
     body.appendChild(title);
     var chips = el('div', 'chips');
     chips.appendChild(el('span', 'chip ' + (r.show === 'selected' ? 'res-sel' : 'res-sl'), showLabel(r.show)));
@@ -678,10 +698,12 @@
     if (!swOk) { appBox.hidden = true; return; }
     appBox.hidden = false;
     appBox.innerHTML = '';
+    appBox.className = 'appbox';
     var enrolled = lsStr(LS_ENROLL);
 
     if (isStandalone) {
       if (pushOn) {
+        appBox.className = 'appbox slim';
         var line = el('div', 'line');
         line.appendChild(el('span', '', '\ud83d\udd14 Notifications are on' + (enrolled ? ' for ' + maskEnroll(enrolled) : '')));
         var off = el('button', 'linkbtn', 'Turn off'); off.type = 'button'; off.onclick = disableNotifications;
@@ -698,7 +720,17 @@
       return;
     }
 
-    // opened in a normal browser tab
+    // opened in a normal browser tab, but notifications are already on (or the app was just installed): thin strip, no big promo
+    if (pushOn || installedNow) {
+      appBox.className = 'appbox slim';
+      var ln = el('div', 'line');
+      ln.appendChild(el('span', '', pushOn ? '\ud83d\udd14 Notifications are on' : '\u2713 App installed'));
+      var acts = el('div', 'acts');
+      if (!installedNow) { var ib = el('button', 'linkbtn', 'Install app'); ib.type = 'button'; ib.onclick = function () { openModal(); showEnrollStep('install'); }; acts.appendChild(ib); }
+      if (pushOn) { var ob = el('button', 'linkbtn', 'Turn off'); ob.type = 'button'; ob.onclick = disableNotifications; acts.appendChild(ob); }
+      ln.appendChild(acts); appBox.appendChild(ln);
+      return;
+    }
     appBox.appendChild(el('p', '', 'Get new drives, last dates and results as a notification on your phone \u2014 like an app.'));
     var inst = el('button', 'btn', '\ud83d\udcf2 Click here to install this Notice Board on your phone');
     inst.type = 'button'; inst.onclick = function () { openModal(); showEnrollStep('install'); };

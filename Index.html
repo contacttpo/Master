@@ -4072,6 +4072,23 @@
 
                 <template x-if="!regFormLoading">
                   <div>
+                    <!-- Copy the setup of an earlier company: fields, CV, courses/branches, rules and custom questions.
+                         Company description and last date are NOT copied (they belong to each drive). Nothing is saved until you press Save. -->
+                    <div class="mb-5 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3">
+                      <div class="text-xs font-semibold text-indigo-700 mb-1.5">Start from an earlier company's form</div>
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <select x-model="regFormCopyFrom" class="flex-1 min-w-[180px] text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white">
+                          <option value="">Choose a company…</option>
+                          <template x-for="n in regFormCopyCandidates()" :key="n"><option :value="n" x-text="n"></option></template>
+                        </select>
+                        <button type="button" @click="copyRegFormFrom(regFormCopyFrom)" :disabled="!regFormCopyFrom || regFormCopying"
+                          class="text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg px-4 py-2 disabled:opacity-50 whitespace-nowrap"
+                          x-text="regFormCopying ? 'Copying…' : 'Copy setup'"></button>
+                        <button type="button" @click="copyRegFormFrom(regFormCopyCandidates()[0])" :disabled="regFormCopying || !regFormCopyCandidates().length"
+                          class="text-sm font-medium text-indigo-700 border border-indigo-200 bg-white hover:bg-indigo-50 rounded-lg px-3 py-2 disabled:opacity-50 whitespace-nowrap">Copy from last company</button>
+                      </div>
+                      <p class="text-[11px] text-slate-500 mt-1.5">Copies the fields, CV option, courses and branches, rules and custom questions. Your company description and last date stay as they are. You can still change anything, and nothing is saved until you press Save.</p>
+                    </div>
                     <label class="text-xs font-medium text-slate-500">Company Description</label>
                     <textarea x-model="regFormCompanyDescription" rows="3" placeholder="A short blurb about the company — shown to students under the form title, e.g. what the company does, role, package, location."
                       class="w-full mt-1 mb-4 border border-slate-300 rounded-lg px-3 py-2 text-sm resize-y"></textarea>
@@ -6800,6 +6817,8 @@ function app() {
     // listed in regFormExcludedCompaniesText; 'no' blocks every
     // already-placed student outright, regardless of that list.
     regFormPlacedAllowedStr: 'yes',
+    regFormCopyFrom: '',
+    regFormCopying: false,
     regFormExcludedCompaniesText: '',
     // Bound to a <input type="datetime-local">, so it's always a plain
     // "YYYY-MM-DDTHH:mm" string in the admin's own local time — converted
@@ -12131,6 +12150,7 @@ function app() {
     },
     openRegistrationFormModal() {
       this.showRegistrationFormModal = true;
+      this.regFormCopyFrom = '';
       this.regFormLoading = true;
       this.regFormLink = '';
       const company = this.detail.company.Company_Name;
@@ -12203,6 +12223,39 @@ function app() {
         .withSuccessHandler(r => { cfgRes = r || { success: false }; finish(); })
         .withFailureHandler(fail('current setup'))
         .getRegistrationFormConfig(company);
+    },
+
+    // ---- Copy the form setup from another company ----
+    // Most recently added companies first (the list is kept in the order they were added), the current one left out.
+    regFormCopyCandidates() {
+      const me = String((this.detail.company && this.detail.company.Company_Name) || '').trim().toLowerCase();
+      return (this.companies || []).map(c => String((c && c.Company_Name) || '').trim())
+        .filter(n => n && n.toLowerCase() !== me).reverse();
+    },
+    copyRegFormFrom(name) {
+      name = String(name || '').trim();
+      if (!name) return;
+      if (this.regFormSelectedKeys.length || Object.keys(this.regFormEligibleCourses).length) {
+        if (!confirm('Replace this form\u2019s fields, courses and questions with the setup from \u201c' + name + '\u201d? Your company description and last date stay as they are.')) return;
+      }
+      this.regFormCopying = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          this.regFormCopying = false;
+          if (!res || !res.success || !res.found) { this.showToast('\u201c' + name + '\u201d has no registration form saved yet', 'error'); return; }
+          this.regFormSelectedKeys = res.fields || [];
+          this.regFormIncludeCV = !!res.includeCV;
+          this.regFormCriteria = res.criteria || {};
+          this.regFormEligibleCourses = res.eligibleCourses || {};
+          this.regFormPlacedAllowedStr = res.placedAllowed === false ? 'no' : 'yes';
+          this.regFormExcludedCompaniesText = (res.excludedCompanies || []).join(', ');
+          this.regFormCustomQuestions = (res.customQuestions && res.customQuestions.length ? res.customQuestions : this.defaultCustomQuestions_())
+            .map(q => ({ enabled: !!q.enabled, label: q.label || '', type: q.type || 'text', required: !!q.required, optionsText: (q.options || []).join(', ') }));
+          this.regFormCopyFrom = name;
+          this.showToast('Copied from ' + name + ' \u2014 set the last date, then press Save', 'success');
+        })
+        .withFailureHandler(err => { this.regFormCopying = false; this.showToast('Error: ' + (err && err.message ? err.message : err), 'error'); })
+        .getRegistrationFormConfig(name);
     },
 
     closeRegistrationFormModal() {

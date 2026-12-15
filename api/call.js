@@ -24,6 +24,7 @@ function enabled(fn) {
   if (MANUAL_ONLY.indexOf(fn) !== -1) return list.indexOf(fn.toLowerCase()) !== -1;
   return list.indexOf('all') !== -1 || list.indexOf(fn.toLowerCase()) !== -1;
 }
+const SERVED_BY_APPS_SCRIPT = ['getRegistrationFormForCompany'];
 const cache = new Map();            // key -> { t, v }
 const inflight = new Map();         // key -> Promise (identical simultaneous calls share one read)
 
@@ -55,6 +56,9 @@ module.exports = async (req, res) => {
     google.purgeReads(); cache.clear();
     return res.status(200).json({ ok: true, data: null });
   }
+  // TEMPORARY: the form details come from Apps Script (it sends the Company Profile link; the copy in lib/ported.js predates it).
+  // Remove getRegistrationFormForCompany from this list once lib/ported.js has been updated to send profileFileUrl too.
+  if (SERVED_BY_APPS_SCRIPT.indexOf(fn) !== -1) return res.status(200).json({ ok: false, fallback: true, error: 'served by Apps Script for now' });
   if (!Object.prototype.hasOwnProperty.call(ported, fn)) return res.status(200).json({ ok: false, fallback: true, error: 'not ported' });
   if (!enabled(fn)) return res.status(200).json({ ok: false, fallback: true, error: 'not enabled yet' });
   if (!google.isConfigured()) return res.status(200).json({ ok: false, fallback: true, error: 'gateway not configured' });

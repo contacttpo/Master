@@ -131,6 +131,13 @@
   .result h2 { font-family: 'Fraunces', serif; margin: 0 0 6px; font-size: 22px; color: var(--ink); }
   .result p { margin: 0; color: var(--muted); font-size: 14px; }
   .warn-note { margin-top: 14px; font-size: 12px; color: var(--gold); background: var(--gold-bg); padding: 10px 12px; border-radius: 10px; }
+  .jd-open { display: block; text-align: center; text-decoration: none; font-weight: 700; font-size: 15px; padding: 14px; border-radius: 12px;
+    background: var(--t-soft, #fdeee3); color: var(--t-primary-dark, #9c470e); border: 1.5px solid var(--t-border, #f6cfae); }
+  .doc-tabs { display: flex; gap: 6px; margin: 0 0 12px; padding: 4px; border-radius: 12px; background: var(--t-soft, #eef2f8); border: 1px solid var(--t-border, #e2e8f0); }
+  .doc-tabs button.doc-tab { flex: 1; width: auto; padding: 10px 6px; font-size: 13px; font-weight: 700; border-radius: 9px; box-shadow: none;
+    background: transparent; color: var(--t-primary-dark, #1b5f7a); letter-spacing: 0; }
+  .doc-tabs button.doc-tab.on { background: linear-gradient(90deg, var(--t-primary-dark, #1b5f7a), var(--t-primary, #2871ad)); color: #fff; }
+  #jdPreview { width: 100%; height: 52vh; min-height: 320px; margin-top: 12px; border: 1.5px solid var(--t-border, #e2e8f0); border-radius: 12px; background: #fff; }
   .hidden { display: none !important; }
   .pulse { animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
@@ -411,6 +418,19 @@
       </form>
     </div>
 
+    <div id="jdState" class="hidden">
+      <div class="section-label" style="margin-top:4px;" id="docsTitle">Job Description</div>
+      <p class="sub" style="margin:0 0 12px;" id="docsIntro">Please read the job description for this drive before you fill in the form.</p>
+      <div id="docTabs" class="doc-tabs hidden"></div>
+      <a id="jdOpenBtn" href="#" target="_blank" rel="noopener" class="jd-open">📄 Open Job Description ↗</a>
+      <div id="jdPreviewWrap" class="hidden">
+        <iframe id="jdPreview" title="Job Description" loading="lazy" allow="fullscreen"></iframe>
+        <div class="field-hint" style="margin:6px 0 0;">Can't see it above? Use the button to open it in a new tab.</div>
+      </div>
+      <button type="button" id="jdNextBtn" style="margin-top:18px;">Next &rarr; Fill the form</button>
+      <div class="field-hint" style="margin-top:12px;"><a href="#" id="jdBack">Use a different enrollment number</a></div>
+    </div>
+
     <div id="testVerifyState" class="hidden">
       <form id="testVerifyForm">
         <div class="result ok" style="margin-bottom:14px;">
@@ -486,14 +506,14 @@
   const DEFAULT_MAX_CV_BYTES = 5 * 1024 * 1024; // 5 MB fallback if server didn't send a limit
 
   function show(id) {
-    ['loadingState', 'errorState', 'closedState', 'notEligibleState', 'testVerifyState', 'enrollmentGate', 'formView', 'reviewState', 'successState'].forEach(s => {
+    ['loadingState', 'errorState', 'closedState', 'notEligibleState', 'testVerifyState', 'enrollmentGate', 'jdState', 'formView', 'reviewState', 'successState'].forEach(s => {
       document.getElementById(s).classList.toggle('hidden', s !== id);
     });
     // The company header (logo/heading/JD link/countdown) sits alongside
     // both the enrollment gate and the full form, so it's on-screen the
     // whole time a company's registration link is open — not just once a
     // student is confirmed eligible.
-    document.getElementById('companyHeader').classList.toggle('hidden', id !== 'enrollmentGate' && id !== 'formView' && id !== 'reviewState');
+    document.getElementById('companyHeader').classList.toggle('hidden', id !== 'enrollmentGate' && id !== 'jdState' && id !== 'formView' && id !== 'reviewState');
   }
 
   function showError(msg) {
@@ -1274,7 +1294,9 @@
         }
         checkedEnrollment = enrollment;
         document.getElementById('enrollment').value = enrollment;
-        renderForm(formConfig);
+        const docs_ = driveDocs_(formConfig);
+        if (docs_.length) showJd_(docs_);
+        else renderForm(formConfig);
       })
       .withFailureHandler(err => {
         gateSubmitBtn.disabled = false;
@@ -1283,6 +1305,57 @@
         gateErr.style.display = 'block';
       })
       .checkRegistrationEligibility(companyName, enrollment);
+  });
+
+  // ---- Job Description step: shown once eligibility has passed, only when this drive has a JD ----
+  function jdPreviewUrl_(url) {
+    // Google Drive "view" links can be shown inline through their /preview form; anything else just gets the button.
+    const m = String(url).match(/drive\.google\.com\/file\/d\/([^\/?#]+)/);
+    return m ? 'https://drive.google.com/file/d/' + m[1] + '/preview' : '';
+  }
+  // The documents a drive can have: Company Profile and Job Description (either, both or none).
+  function driveDocs_(cfg) {
+    const docs = [];
+    const prof = cfg && (cfg.profileFileUrl || cfg.companyProfileUrl);
+    if (prof) docs.push({ label: 'Company Profile', icon: '🏢', url: prof });
+    if (cfg && cfg.jdFileUrl) docs.push({ label: 'Job Description', icon: '📄', url: cfg.jdFileUrl });
+    return docs;
+  }
+  function selectDoc_(docs, i) {
+    const d = docs[i], pv = jdPreviewUrl_(d.url), wrap = document.getElementById('jdPreviewWrap'), frame = document.getElementById('jdPreview');
+    const open = document.getElementById('jdOpenBtn');
+    open.href = d.url; open.textContent = d.icon + ' Open ' + d.label + ' ↗';
+    if (pv) { frame.src = pv; wrap.classList.remove('hidden'); } else { frame.removeAttribute('src'); wrap.classList.add('hidden'); }
+    document.querySelectorAll('#docTabs .doc-tab').forEach((b, j) => b.classList.toggle('on', j === i));
+  }
+  function showJd_(docs) {
+    const tabs = document.getElementById('docTabs');
+    tabs.innerHTML = '';
+    docs.forEach((d, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'doc-tab'; b.textContent = d.icon + ' ' + d.label;
+      b.addEventListener('click', () => selectDoc_(docs, i));
+      tabs.appendChild(b);
+    });
+    tabs.classList.toggle('hidden', docs.length < 2);
+    const names = docs.map(d => d.label.toLowerCase());
+    document.getElementById('docsTitle').textContent = docs.map(d => d.label).join(' & ');
+    document.getElementById('docsIntro').textContent = 'Please read the ' + names.join(' and the ') + ' for this drive before you fill in the form.';
+    selectDoc_(docs, 0);
+    document.getElementById('jdButton').classList.add('hidden');     // the big button on this page replaces the small header one
+    show('jdState');
+    window.scrollTo(0, 0);
+  }
+  document.getElementById('jdNextBtn').addEventListener('click', function () {
+    renderForm(formConfig);
+    window.scrollTo(0, 0);
+  });
+  document.getElementById('jdBack').addEventListener('click', function (e) {
+    e.preventDefault();
+    gateEnrollmentInput.value = checkedEnrollment;
+    gateErr.style.display = 'none';
+    populateCompanyHeader(formConfig);                               // bring the header JD button back on the gate
+    show('enrollmentGate');
   });
 
   // "Not you?" — sends the student back to re-enter and re-check a

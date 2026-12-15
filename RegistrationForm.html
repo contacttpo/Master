@@ -174,6 +174,167 @@
   .review-value.empty { color: #b45309; }
   #reviewEditBtn { background: #fff; color: #1f2937; border: 1px solid #cbd5e1; box-shadow: none; margin-top: 10px; }
 </style>
+<style id="logo-theme-css">
+  /* LOGO THEME - the registration form takes its colours from the company logo (see logo-theme script).
+     Every value falls back to the default navy/blue look, so a company with no logo is unchanged.
+     Delete this block (and the two logo-theme scripts) to revert. */
+  :root {
+    --violet: var(--t-primary-dark, #21314e); --violet-2: var(--t-primary, #246498); --blue: var(--t-primary, #2871ad);
+    --ink: var(--t-primary-dark, #21314e);
+  }
+  body { background: radial-gradient(900px 360px at 50% -120px, var(--t-soft, #e8eef6), transparent 70%), var(--t-bg, #f1f5f9); color: var(--t-text, #1e293b); transition: background .4s; }
+  .card { border-color: var(--t-border, #e3eaf3); box-shadow: 0 20px 45px -18px var(--t-primary-dark, rgba(28,65,79,.5)), 0 2px 8px rgba(15,23,42,.06); }
+  .top-ribbon { background: linear-gradient(90deg, var(--t-primary-dark, #21314e) 0%, var(--t-primary, #246498) 55%, var(--t-primary-light, #de6413) 100%); }
+  h1, .result h2 { color: var(--t-primary-dark, #21314e); }
+  label, .sub, .field-hint, .result p { color: var(--t-muted, #64748b); }
+  .section-label { color: var(--t-primary-dark, #1b5f7a); }
+  .section-label::after { background: linear-gradient(90deg, var(--t-border, #bbe1f0), transparent); }
+  input, select, textarea { background-color: var(--t-bg, #fbfbff); border-color: var(--t-border, #e2e8f0); color: var(--t-text, #1e293b); }
+  select { background-image: var(--t-arrow, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath fill='%23246498' d='M1 1l6 6 6-6'/%3E%3C/svg%3E")); }
+  input:focus, select:focus, textarea:focus { border-color: var(--t-primary, #2584aa); box-shadow: 0 0 0 4px var(--t-ring, rgba(37,132,170,.14)); }
+  .choice-option { color: var(--t-text, #1e293b); }
+  button { background: linear-gradient(90deg, var(--t-primary-dark, #1b5f7a), var(--t-primary, #2871ad)); box-shadow: 0 10px 24px -10px var(--t-primary-dark, rgba(40,113,173,.55)); color: var(--t-on-primary, #fff); }
+  #reviewEditBtn { background: #fff; color: var(--t-primary-dark, #1f2937); border: 1px solid var(--t-border, #cbd5e1); box-shadow: none; }
+  .jd-btn { background: var(--t-soft, #fdeee3); border-color: var(--t-border, #f6cfae); color: var(--t-primary-dark, #9c470e); }
+  .jd-btn:hover { background: var(--t-border, #fbe8c2); }
+  .review-row { border-bottom-color: var(--t-border, #e5e7eb); }
+  a { color: var(--t-primary, #246498); }
+  /* header: institute logo + company logo side by side, then the heading (keeps the top of the form short) */
+  .brand-bar { display: flex; align-items: center; gap: 10px; width: 100%; }
+  .brand-bar .co-plate { margin-left: auto; height: 52px; min-width: 52px; max-width: 58%; padding: 5px 10px; border-radius: 12px;
+    background: var(--t-soft, #eef2f8); border: 1px solid var(--t-border, #e2e8f0); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .brand-bar .co-plate img { max-height: 40px; max-width: 100%; object-fit: contain; display: block; }
+</style>
+<script id="logo-theme-lib">
+/*  logo-theme.js  —  reads the dominant colour of a company logo and turns it into a full colour theme
+ *  for the registration form. No backend needed: it runs in the student's browser on the logo the page already shows.
+ *
+ *  LogoTheme.fromImage(src, companyName) -> Promise<theme>      (src = data: URL or same-origin / CORS-enabled URL)
+ *  LogoTheme.apply(theme)                                      sets CSS variables on <html> (+ browser bar colour)
+ *  LogoTheme.fromPixels(rgbaArray, companyName) -> theme       (pure, used by the tests)
+ *
+ *  CSS variables set:  --t-primary  --t-primary-dark  --t-primary-light  --t-soft  --t-bg  --t-border  --t-text  --t-muted  --t-on-primary  --t-ring  --t-arrow
+ */
+(function (root) {
+  'use strict';
+  function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, h = 0, s = 0, d = max - min;
+    if (d) {
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0); else if (max === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+      h *= 60;
+    }
+    return [h, s, l];
+  }
+  function hslToRgb(h, s, l) {
+    h = ((h % 360) + 360) % 360 / 360;
+    function f(p, q, t) { if (t < 0) t += 1; if (t > 1) t -= 1; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 1 / 2) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; }
+    if (!s) { var v = Math.round(l * 255); return [v, v, v]; }
+    var q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    return [Math.round(f(p, q, h + 1 / 3) * 255), Math.round(f(p, q, h) * 255), Math.round(f(p, q, h - 1 / 3) * 255)];
+  }
+  function hex(rgb) { return '#' + rgb.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join(''); }
+  function lum(rgb) {
+    var a = rgb.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+  }
+  function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function hsl(h, s, l) { return hslToRgb(h, clamp(s, 0, 1), clamp(l, 0, 1)); }
+
+  // A calm, readable palette built around one hue. Same hue family everywhere, so the form feels "branded", not rainbow.
+  function build(h, s) {
+    s = clamp(s, 0.45, 0.85);
+    var white = [255, 255, 255], l = 0.46, primary = hsl(h, s, l);
+    while (contrast(primary, white) < 4.5 && l > 0.2) { l -= 0.02; primary = hsl(h, s, l); }   // buttons must stay readable with white text
+    var dark = hsl(h, Math.min(s, 0.7), Math.max(l - 0.14, 0.16));
+    return {
+      hue: Math.round(h),
+      primary: hex(primary),
+      primaryDark: hex(dark),
+      primaryLight: hex(hsl(h, s, 0.62)),
+      soft: hex(hsl(h, Math.min(s + 0.1, 0.9), 0.94)),
+      bg: hex(hsl(h, Math.min(s, 0.6), 0.975)),
+      border: hex(hsl(h, Math.min(s, 0.5), 0.86)),
+      text: hex(hsl(h, 0.45, 0.14)),
+      muted: hex(hsl(h, 0.2, 0.38)),
+      onPrimary: '#ffffff'
+    };
+  }
+
+  function hueFromName(name) {                       // no usable logo: still give each company its own steady colour
+    var h = 0, s = String(name || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return [215, 200, 170, 150, 262, 340, 25, 190, 230, 280][h % 10];
+  }
+
+  // data = flat RGBA array (like canvas ImageData.data)
+  function fromPixels(data, name) {
+    var BUCKETS = 24, w = [], sat = [], i, hueSum = [];
+    for (i = 0; i < BUCKETS; i++) { w[i] = 0; sat[i] = 0; hueSum[i] = 0; }
+    var counted = 0;
+    for (i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 140) continue;                                // transparent
+      var hs = rgbToHsl(data[i], data[i + 1], data[i + 2]);
+      if (hs[2] > 0.93 || hs[2] < 0.08) continue;                      // white background / black outline
+      if (hs[1] < 0.2) continue;                                       // greys carry no brand colour
+      var weight = hs[1] * (1 - Math.abs(hs[2] - 0.5));                // vivid, mid-tone pixels count most
+      var b = Math.floor(hs[0] / (360 / BUCKETS)) % BUCKETS;
+      w[b] += weight; sat[b] += hs[1] * weight; hueSum[b] += hs[0] * weight; counted++;
+    }
+    if (counted < 12) return Object.assign(build(hueFromName(name), 0.6), { source: 'name' });
+    var best = 0;
+    for (i = 1; i < BUCKETS; i++) { if (w[i] + (w[(i + 1) % BUCKETS] + w[(i + BUCKETS - 1) % BUCKETS]) * 0.5 > w[best] + (w[(best + 1) % BUCKETS] + w[(best + BUCKETS - 1) % BUCKETS]) * 0.5) best = i; }
+    return Object.assign(build(hueSum[best] / w[best], sat[best] / w[best]), { source: 'logo' });
+  }
+
+  function fromImage(src, name) {
+    return new Promise(function (resolve) {
+      if (!src) { resolve(fromPixels([], name)); return; }
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () {
+        try {
+          var c = document.createElement('canvas'), W = 64, H = 64;
+          c.width = W; c.height = H;
+          var ctx = c.getContext('2d', { willReadFrequently: true });
+          var k = Math.min(W / img.width, H / img.height) || 1, dw = img.width * k, dh = img.height * k;
+          ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+          resolve(fromPixels(ctx.getImageData(0, 0, W, H).data, name));
+        } catch (e) { resolve(fromPixels([], name)); }                 // cross-site logo the browser will not let us read
+      };
+      img.onerror = function () { resolve(fromPixels([], name)); };
+      img.src = src;
+    });
+  }
+
+  function apply(t, el) {
+    el = el || document.documentElement;
+    var map = { '--t-primary': t.primary, '--t-primary-dark': t.primaryDark, '--t-primary-light': t.primaryLight, '--t-soft': t.soft,
+      '--t-bg': t.bg, '--t-border': t.border, '--t-text': t.text, '--t-muted': t.muted, '--t-on-primary': t.onPrimary };
+    var rgb = t.primary.length === 7 ? [1, 3, 5].map(function (i) { return parseInt(t.primary.substr(i, 2), 16); }) : [37, 132, 170];
+    map['--t-ring'] = 'rgba(' + rgb.join(',') + ',.2)';
+    map['--t-arrow'] = 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'14\' height=\'9\' viewBox=\'0 0 14 9\'%3E%3Cpath fill=\'%23' + t.primary.slice(1) + '\' d=\'M1 1l6 6 6-6\'/%3E%3C/svg%3E")';
+    Object.keys(map).forEach(function (k) { el.style.setProperty(k, map[k]); });
+    try { var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t.primaryDark); } catch (e) {}
+  }
+
+  root.LogoTheme = { fromImage: fromImage, fromPixels: fromPixels, apply: apply, _build: build, _contrast: contrast, _hexToRgb: function (h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }); } };
+  if (typeof module !== 'undefined') module.exports = root.LogoTheme;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script id="logo-theme-cache">
+  // Repeat visitors: paint the saved company colours before the page shows, so there is no flash of the default look.
+  (function () {
+    try {
+      var c = new URLSearchParams(location.search).get('company');
+      var t = c && JSON.parse(localStorage.getItem('rf_theme_v1:' + c.trim().toLowerCase()) || 'null');
+      if (t && t.primary) LogoTheme.apply(t);
+    } catch (e) {}
+  })();
+</script>
 </head>
 <body>
   <div class="card">
@@ -221,7 +382,10 @@
 
     <div id="companyHeader" class="hidden">
       <div class="brand-row" style="flex-direction: column; align-items: flex-start; gap: 10px;">
-        <img id="brandLogoImg2" src="" alt="Gyan Ganga Group of Institutions" style="height: 46px; width: auto;">
+        <div class="brand-bar">
+          <img id="brandLogoImg2" src="" alt="Gyan Ganga Group of Institutions" style="height: 40px; width: auto;">
+          <div id="coPlate" class="co-plate hidden"><img id="coLogo" alt=""></div>
+        </div>
         <div>
           <h1 id="companyHeading">Registration</h1>
           <p id="companyDescription" class="sub" style="margin: 4px 0 0; display: none;"></p>
@@ -515,6 +679,34 @@
     if (m4.length !== 4) { reset(); err.textContent = 'Enter exactly 4 digits.'; err.style.display = 'block'; return; }
     openMyTest_(en, m4, reset, msg => { err.textContent = msg; err.style.display = 'block'; });
   });
+
+  // Company logo -> logo plate in the header + colour theme for the whole form.
+  // Uses the same public logo lookup as the Notice Board, runs in parallel with the form load, and never blocks it:
+  // if there is no logo (or the browser cannot read it) the form simply keeps its default navy/blue look.
+  function themeFromCompanyLogo_() {
+    if (!companyName || !window.LogoTheme) return;
+    google.script.run
+      .withSuccessHandler(function (res) {
+        try {
+          var all = (res && res.success && res.logos) || {};
+          var lg = all[companyName] || all[Object.keys(all)[0]] || {};
+          var src = lg.logo || lg.logoUrl;
+          if (!src) return;
+          var img = document.getElementById('coLogo'), plate = document.getElementById('coPlate');
+          img.onerror = function () { plate.classList.add('hidden'); };
+          img.onload = function () { plate.classList.remove('hidden'); };
+          img.src = src;
+          LogoTheme.fromImage(src, companyName).then(function (t) {
+            if (t.source !== 'logo') return;            // grey / unreadable logo: keep the default look rather than a random colour
+            LogoTheme.apply(t);
+            try { localStorage.setItem('rf_theme_v1:' + companyName.trim().toLowerCase(), JSON.stringify(t)); } catch (e) {}
+          });
+        } catch (e) {}
+      })
+      .withFailureHandler(function () {})
+      .getNoticeBoardLogos([companyName]);
+  }
+  themeFromCompanyLogo_();
 
   if (!companyName) {
     showError('No company specified. Ask the admin for the correct registration link.');

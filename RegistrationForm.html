@@ -736,6 +736,14 @@
         if (!res.success) { showError(res.message || 'Could not load this form.'); return; }
         if (res.isClosed) { formConfig = res; showClosed(); return; }
         formConfig = res;
+        // Add ?debug=1 to the form link to see exactly which documents the server sent (for support only).
+        if (/[?&]debug=1/.test(location.search)) {
+          const d = document.createElement('div');
+          d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#111827;color:#e5e7eb;font:11px/1.4 monospace;padding:8px 10px;border-radius:8px;word-break:break-all;';
+          d.textContent = 'DEBUG  profileFileUrl key sent by server: ' + ('profileFileUrl' in res ? 'YES' : 'NO (server is still the old version)')
+            + ' | profile: ' + (res.profileFileUrl || '(empty)') + ' | jd: ' + (res.jdFileUrl || '(empty)');
+          document.body.appendChild(d);
+        }
         populateCompanyHeader(res);
         show('enrollmentGate');
         if (res.closesAt) startCountdown(res.closesAt);

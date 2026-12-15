@@ -295,6 +295,20 @@
     background: rgba(255,255,255,.10) !important; color: #cfe0f1 !important; box-shadow: none !important;
   }
   aside nav a:hover svg { background: rgba(255,255,255,.18) !important; color: #fff !important; }
+  /* ---- Notice Board card preview (mirrors the student page) ---- */
+  .nbp { background: #fff; border: 1px solid #e2e8f0; border-top: 4px solid #e3a63a; border-radius: 16px; padding: 14px 16px 16px; box-shadow: 0 6px 18px -10px rgba(22,35,63,.35); max-width: 420px; }
+  .nbp-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .nbp-logo { height: 60px; min-width: 60px; max-width: 190px; padding: 6px 12px; border-radius: 12px; background: #eef2f8; border: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .nbp-logo img { max-width: 166px; max-height: 46px; object-fit: contain; }
+  .nbp-logo span { width: 46px; height: 46px; border-radius: 10px; background: #24437d; color: #fff; font-weight: 700; font-size: 1.15rem; display: flex; align-items: center; justify-content: center; }
+  .nbp h3 { margin: 0; font-size: 1.2rem; font-weight: 800; color: #0f172a; word-break: break-word; }
+  .nbp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px; }
+  .nbp-course { font-size: .7rem; font-weight: 700; background: #16233f; color: #fff; padding: 2px 8px; border-radius: 6px; margin-right: 2px; }
+  .nbp-chip { font-size: .68rem; font-weight: 600; background: #e8f0fb; color: #1f4fa3; padding: 2px 7px; border-radius: 999px; }
+  .nbp-note { margin-top: 10px; padding: 8px 10px; border-radius: 10px; font-size: .82rem; font-weight: 600; background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
+  .nbp-dead { margin-top: 12px; font-size: .85rem; background: #f4f7fc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; color: #64748b; }
+  .nbp-btn { margin-top: 12px; text-align: center; font-weight: 600; font-size: .92rem; padding: 12px 14px; border-radius: 12px; background: #e3a63a; color: #16233f; }
+  .nbp-btn.off { background: #e2e8f0; color: #64748b; }
   /* ---- Home stat tiles ---- */
   .stat-tile { transition: transform .12s ease, box-shadow .12s ease; }
   button.stat-tile:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -12px rgba(15,23,42,.35); }
@@ -613,6 +627,34 @@
           <span x-text="loginLoading ? 'Signing in...' : 'Sign In'"></span>
         </button>
       </form>
+    </div>
+  </div>
+
+  <!-- ===================== NOTIFY STUDENTS CONFIRMATION ===================== -->
+  <div x-show="loggedIn && noticeConfirm.open" x-cloak @keydown.escape.window="noticeConfirm.open = false"
+       class="fixed inset-0 z-50 bg-black/40 flex items-center justify-center px-4">
+    <div class="bg-white border border-slate-200 rounded-2xl shadow-lg p-6 w-full max-w-md" @click.outside="noticeConfirm.open = false">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-lg flex-shrink-0">🔔</div>
+        <div class="min-w-0">
+          <h3 class="text-base font-semibold text-slate-800">Notify students?</h3>
+          <p class="text-sm text-slate-600 mt-1">
+            <span x-text="noticeConfirm.what"></span>
+          </p>
+        </div>
+      </div>
+      <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-slate-500">Will be sent to</span>
+          <span class="font-semibold text-slate-800"><span x-text="noticeBoard.subscribers"></span> student phone<span x-show="noticeBoard.subscribers !== 1">s</span></span>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">A notification cannot be taken back once it is sent. Students who have not turned on notifications will still see it on the Notice Board.</p>
+      </div>
+      <div class="mt-5 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <button type="button" @click="noticeConfirm.open = false" class="text-sm font-medium text-slate-600 border border-slate-300 rounded-lg px-4 py-2.5 hover:bg-slate-50">Cancel</button>
+        <button type="button" @click="noticeConfirmRun(false)" class="text-sm font-medium text-indigo-700 border border-indigo-200 bg-white rounded-lg px-4 py-2.5 hover:bg-indigo-50">Post without notifying</button>
+        <button type="button" @click="noticeConfirmRun(true)" class="text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg px-4 py-2.5">Send notification &amp; post</button>
+      </div>
     </div>
   </div>
 
@@ -4242,6 +4284,41 @@
                         <span x-show="noticeBoard.pushReady"><span x-text="noticeBoard.subscribers"></span> student phone(s) have notifications on</span>
                         <span x-show="!noticeBoard.pushReady" class="text-amber-600">Phone notifications are not set up yet</span>
                       </div>
+                      <!-- Live preview of the student-side card: follows the form fields, last date, eligibility, logo and message as you edit -->
+                      <div class="mt-3">
+                        <button type="button" @click="noticePreviewOpen = !noticePreviewOpen" class="text-xs font-medium text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+                          <span x-text="noticePreviewOpen ? '▾' : '▸'"></span> Preview — how students will see this card
+                        </button>
+                        <div x-show="noticePreviewOpen" x-cloak class="mt-2 bg-slate-100 border border-slate-200 rounded-xl p-3">
+                          <p class="text-[11px] mb-2" :class="noticeBoard.shown ? 'text-emerald-700' : 'text-slate-500'"
+                            x-text="noticeBoard.shown ? 'Live on the Notice Board now. The preview follows what is on this screen, so save the form to publish changes.' : 'Not on the Notice Board yet — this is what it will look like once you switch it on.'"></p>
+                          <div class="nbp">
+                            <div class="nbp-top">
+                              <div class="nbp-logo">
+                                <img x-show="companyLogo.data" :src="companyLogo.data" alt="">
+                                <span x-show="!companyLogo.data" x-text="noticeInitials()"></span>
+                              </div>
+                              <span x-show="noticeBoard.note" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">UPDATED</span>
+                              <span x-show="!noticeBoard.note && !noticeBoard.shown" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">NEW</span>
+                            </div>
+                            <h3 x-text="detail.company ? detail.company.Company_Name : ''"></h3>
+                            <template x-for="g in noticePreviewGroups()" :key="g.course">
+                              <div class="nbp-row">
+                                <span class="nbp-course" x-text="g.course"></span>
+                                <template x-for="b in g.branches" :key="b"><span class="nbp-chip" x-text="b"></span></template>
+                                <span x-show="!g.branches.length" class="nbp-chip">All branches</span>
+                              </div>
+                            </template>
+                            <div x-show="!noticePreviewGroups().length" class="nbp-row"><span class="nbp-chip">Open to all courses and branches</span></div>
+                            <div x-show="noticeBoard.note" class="nbp-note" x-text="'📢 ' + noticeBoard.note"></div>
+                            <div class="nbp-dead">
+                              <span x-text="noticePreviewWhen()"></span>
+                              <span class="font-bold" :class="noticePreviewLeft().tone === 'danger' ? 'text-red-700' : (noticePreviewLeft().tone === 'warn' ? 'text-amber-700' : (noticePreviewLeft().tone === 'off' ? 'text-slate-500' : 'text-emerald-700'))" x-text="noticePreviewLeft().text"></span>
+                            </div>
+                            <div class="nbp-btn" :class="noticePreviewLeft().tone === 'off' ? 'off' : ''" x-text="noticePreviewLeft().tone === 'off' ? 'Registration Closed' : 'Register Now'"></div>
+                          </div>
+                        </div>
+                      </div>
                       <div x-show="noticeUsage.loaded" x-cloak class="mt-3 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5">
                         <div class="flex items-center justify-between gap-2 flex-wrap">
                           <span class="font-medium text-slate-600">Notice Board usage</span>
@@ -6732,6 +6809,8 @@ function app() {
     regFormLink: '',
     noticeBoard: { loading: false, saving: false, saved: false, shown: false, url: '', note: '', noteSaving: false, subscribers: 0, pushReady: false },
     noticeNotify: true,   // also send a phone notification when posting to the Notice Board
+    noticePreviewOpen: true,
+    noticeConfirm: { open: false, what: '', run: null },
     noticeUsage: { loaded: false, loading: false, devices: 0, installed: 0, notificationsOn: 0, active7: 0, since: 0, phonesRegistered: 0, platforms: {} },
     noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', status: '', statusOk: true },
     companyLogo: { name: '', data: '', exact: false, uploading: false },
@@ -11853,9 +11932,60 @@ function app() {
       const p = this.noticeUsage.platforms || {};
       return ['Android', 'iPhone', 'Other'].filter(k => p[k]).map(k => k + ' ' + p[k].devices + ' (' + p[k].installed + ' installed)').join('  ·  ');
     },
+    // ---- "Notify students?" confirmation: only asked when a notification would really go out ----
+    noticeWillNotify() { return !!(this.noticeNotify && this.noticeBoard.pushReady && this.noticeBoard.subscribers > 0); },
+    askNoticeNotify(what, run) {
+      if (!this.noticeWillNotify()) { run(false); return; }      // nobody to notify (or box unticked): just do it
+      this.noticeConfirm = { open: true, what: what, run: run };
+    },
+    noticeConfirmRun(send) {
+      const run = this.noticeConfirm.run;
+      this.noticeConfirm = { open: false, what: '', run: null };
+      if (run) run(send);
+    },
+    // ---- Card preview helpers ----
+    noticeInitials() {
+      const n = (this.detail.company && this.detail.company.Company_Name) || '?';
+      const parts = String(n).replace(/[^A-Za-z0-9 ]/g, ' ').trim().split(/\s+/).filter(Boolean);
+      if (!parts.length) return '?';
+      return (parts.length === 1 ? parts[0].slice(0, 2) : parts[0][0] + parts[1][0]).toUpperCase();
+    },
+    noticePreviewGroups() {
+      const m = this.regFormEligibleCourses || {};
+      return Object.keys(m).map(c => ({ course: c, branches: (m[c] || []).slice() }));
+    },
+    noticePreviewClosesMs() {
+      const iso = this.closesAtLocalToIso_(this.regFormClosesAtLocal);
+      return iso ? new Date(iso).getTime() : 0;
+    },
+    noticePreviewWhen() {
+      const t = this.noticePreviewClosesMs();
+      if (!t) return 'Last date: not announced yet';
+      try {
+        return 'Last date: ' + new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(t)) + ' IST';
+      } catch (e) { return 'Last date: ' + new Date(t).toString(); }
+    },
+    noticePreviewLeft() {
+      const t = this.noticePreviewClosesMs();
+      if (!t) return { text: '', tone: 'ok' };
+      const diff = t - Date.now();
+      if (diff <= 0) return { text: 'Registration closed', tone: 'off' };
+      const mins = Math.floor(diff / 60000), hrs = Math.floor(mins / 60), days = Math.floor(hrs / 24);
+      let text;
+      if (days >= 1) text = 'Closes in ' + days + (days === 1 ? ' day ' : ' days ') + (hrs % 24) + ' h';
+      else if (hrs >= 1) text = 'Closes in ' + hrs + ' h ' + (mins % 60) + ' min';
+      else text = 'Closes in ' + Math.max(mins, 1) + ' min';
+      return { text: text, tone: diff < 3 * 3600000 ? 'danger' : (diff < 24 * 3600000 ? 'warn' : 'ok') };
+    },
     toggleNoticeBoard() {
-      const company = this.detail.company.Company_Name;
       const want = !this.noticeBoard.shown;
+      if (!want) { this._doToggleNoticeBoard(false, false); return; }     // taking it down never notifies
+      const name = this.detail.company.Company_Name;
+      this.askNoticeNotify('Switching on ' + name + ' will add it to the Notice Board and send a phone notification about the new drive.',
+        send => this._doToggleNoticeBoard(true, send));
+    },
+    _doToggleNoticeBoard(want, notify) {
+      const company = this.detail.company.Company_Name;
       this.noticeBoard.saving = true;
       google.script.run
         .withSuccessHandler(res => {
@@ -11873,9 +12003,15 @@ function app() {
           this.noticeBoard.saving = false;
           this.showToast('Error: ' + (err && err.message ? err.message : err), 'error');
         })
-        .setNoticeBoardVisibility(this.adminToken, company, want, this.noticeNotify);
+        .setNoticeBoardVisibility(this.adminToken, company, want, !!notify);
     },
     saveNoticeNote() {
+      const msg = (this.noticeBoard.note || '').trim();
+      if (!msg) { this._doSaveNoticeNote(false); return; }               // removing a message never notifies
+      this.askNoticeNotify('This message will be posted on ' + this.detail.company.Company_Name + '\u2019s card: \u201c' + msg + '\u201d. Send a phone notification with it?',
+        send => this._doSaveNoticeNote(send));
+    },
+    _doSaveNoticeNote(notify) {
       const company = this.detail.company.Company_Name;
       this.noticeBoard.noteSaving = true;
       google.script.run
@@ -11887,7 +12023,7 @@ function app() {
           } else this.showToast((res && res.message) || 'Could not post the update', 'error');
         })
         .withFailureHandler(err => { this.noticeBoard.noteSaving = false; this.showToast('Error: ' + (err && err.message ? err.message : err), 'error'); })
-        .setNoticeBoardNote(this.adminToken, company, this.noticeBoard.note, this.noticeNotify);
+        .setNoticeBoardNote(this.adminToken, company, this.noticeBoard.note, !!notify);
     },
     // ---- Round results on the Notice Board (company details page) ----
     toggleNoticeResultsCard() {
@@ -11912,7 +12048,17 @@ function app() {
     },
     publishNoticeResult(notifyOverride) {
       const nr = this.noticeResults;
-      const notify = (notifyOverride === undefined || notifyOverride === null || typeof notifyOverride === 'object') ? this.noticeNotify : notifyOverride;
+      if (!nr.round) { this.showToast('Choose a round first', 'error'); return; }
+      if (notifyOverride === undefined || notifyOverride === null || typeof notifyOverride === 'object') {
+        // from the Publish button: confirm before buzzing every phone
+        this.askNoticeNotify('Publishing the \u201c' + nr.round + '\u201d result for ' + this.detail.company.Company_Name + ' will put the list on the Notice Board and can send a phone notification.',
+          send => this._doPublishNoticeResult(send));
+        return;
+      }
+      this._doPublishNoticeResult(notifyOverride);
+    },
+    _doPublishNoticeResult(notify) {
+      const nr = this.noticeResults;
       if (!nr.round) { this.showToast('Choose a round first', 'error'); return; }
       const company = this.detail.company.Company_Name;
       nr.publishing = true; nr.status = '';

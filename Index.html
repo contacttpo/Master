@@ -4136,6 +4136,11 @@
                         <b>This list is separate from the “Eligible Branches” on the company's details page</b> — the student form
                         uses this one, so tick (or copy) the branches here and press Save.
                       </p>
+                      <p x-show="regFormServerLacksMTech" class="text-xs text-red-600 bg-red-50 border border-red-200 rounded p-2 mb-2">
+                        <b>Update needed:</b> your Apps Script is still running an older Code.gs that doesn't know M.Tech.
+                        You can tick M.Tech. below, but it will not be saved or shown to students until you paste the new
+                        Code.gs and deploy it as a <b>new version</b> (Deploy &rarr; Manage deployments &rarr; Edit &rarr; New version).
+                      </p>
                       <template x-for="c in regFormCourseOptions" :key="c">
                         <div class="mb-2">
                           <label class="flex items-center gap-2 text-sm font-medium">
@@ -6827,6 +6832,7 @@ function app() {
     // Eligible courses for this drive: { 'B.Tech': ['CSE', ...], 'Pharmacy': ['B.Pharma'] }.
     // Empty object = no restriction (every course and branch).
     regFormEligibleCourses: {},
+    regFormServerLacksMTech: false,
     regFormCourseOptions: ['B.Tech', 'Pharmacy', 'MCA', 'M.Tech.', 'Management', 'Non Engineering Graduation'],
     regFormBranchOptionsByCourse: {
       'B.Tech': ['CSE', 'DS', 'IoT', 'AIML', 'AIR', 'CSBS', 'AI&DS', 'CSD', 'ECE', 'EE', 'EX', 'ME', 'CE'],
@@ -7058,6 +7064,7 @@ function app() {
     toast: { show: false, message: '', type: 'success' },
 
     init() {
+      this.ensureMTechCourse_();
       // Google Apps Script serves this page inside a sandboxed, cross-origin
       // iframe (a *.googleusercontent.com content frame). On some mobile
       // browsers — especially in-app browsers (WhatsApp/Instagram-style
@@ -9049,6 +9056,24 @@ function app() {
         (this.regFormBranchOptionsByCourse[c] || []).forEach(b => { set[b] = true; });
       });
       return Object.keys(set).sort();
+    },
+    // M.Tech. must always be a tickable course (company details "By course" chips AND the
+    // registration form setup). If the server's list doesn't have it (older deployed Code.gs),
+    // add it here. Returns true when it had to be added.
+    ensureMTechCourse_() {
+      let added = false;
+      const list = (this.regFormCourseOptions || []).slice();
+      if (list.indexOf('M.Tech.') === -1) {
+        const at = list.indexOf('MCA');
+        list.splice(at === -1 ? list.length : at + 1, 0, 'M.Tech.');
+        this.regFormCourseOptions = list;
+        added = true;
+      }
+      const map = this.regFormBranchOptionsByCourse || {};
+      if (!map['M.Tech.'] || !map['M.Tech.'].length) {
+        this.regFormBranchOptionsByCourse = Object.assign({}, map, { 'M.Tech.': ['Computer Science and Engineering'] });
+      }
+      return added;
     },
     courseFullySelected(course) {
       const br = (this.regFormBranchOptionsByCourse || {})[course] || [];
@@ -12252,6 +12277,9 @@ function app() {
           this.regFormCourseOptions = optRes.courseOptions;
           this.regFormBranchOptionsByCourse = optRes.branchOptionsByCourse;
         }
+        // M.Tech. must always be tickable here. If the deployed Apps Script is an older version that
+        // doesn't list it, add it ourselves and warn: it will not SAVE until the new Code.gs is deployed.
+        this.regFormServerLacksMTech = this.ensureMTechCourse_();
         if (cfgRes.success && cfgRes.found) {
           this.regFormSelectedKeys = cfgRes.fields || [];
           this.regFormIncludeCV = !!cfgRes.includeCV;

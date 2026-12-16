@@ -313,6 +313,12 @@
   .lt-copy { display: inline-flex; align-items: center; min-width: 100vw; }
   .lt-item { display: inline-flex; align-items: center; gap: 7px; padding: 9px 26px 9px 18px; cursor: pointer; border-right: 1px solid rgba(255,255,255,.14); }
   .lt-item:hover { background: rgba(255,255,255,.08); }
+  .lt-item.lt-t-red { background: rgba(239,68,68,.30); box-shadow: inset 0 -3px 0 #f87171; }
+  .lt-item.lt-t-amber { background: rgba(245,158,11,.20); box-shadow: inset 0 -3px 0 #fbbf24; }
+  .lt-item.lt-t-red:hover, .lt-item.lt-t-amber:hover { filter: brightness(1.15); }
+  .lt-d-green { background: #34d399; } .lt-d-blue { background: #38bdf8; } .lt-d-amber { background: #fbbf24; } .lt-d-red { background: #f87171; animation: lt-blink 1s ease-in-out infinite; } .lt-d-grey { background: #94a3b8; }
+  @keyframes lt-blink { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .lt-d-red { animation: none; } }
   .lt-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
   .lt-name { font-weight: 800; color: #fff; }
   .lt-num { font-weight: 800; color: #fbd38d; }
@@ -800,6 +806,10 @@
       </nav>
       <div class="mt-auto pt-4 border-t border-slate-100">
         <p class="text-xs text-slate-400 px-1 mb-2" x-show="currentAdmin.name">Signed in as <span class="font-medium text-slate-600" x-text="currentAdmin.name"></span></p>
+        <p class="text-[11px] px-1 mb-2" x-show="backup.text" x-cloak
+           :class="backup.state === 'ok' ? 'text-emerald-600' : (backup.state === 'none' || backup.state === 'stale' ? 'text-amber-600' : 'text-red-600 font-semibold')"
+           :title="backup.state === 'ok' ? 'The whole sheet is copied to Drive every night' : (backup.state === 'failed' ? 'The last nightly backup did not work - check Apps Script > Executions' : 'Run installBackupTrigger once in Apps Script')">
+          💾 <span x-text="backup.text"></span></p>
         <button type="button" @click="toggleDark()" class="theme-toggle text-sm font-medium text-slate-500 border border-slate-300 rounded-lg px-3 py-2.5 transition-colors">
           <span x-text="darkMode ? '☀ Light mode' : '🌙 Dark mode'"></span>
         </button>
@@ -1056,7 +1066,7 @@
         <template x-for="copy in [0, 1]" :key="copy">
           <div class="lt-copy">
             <template x-for="it in ticker.items" :key="copy + it.company">
-              <div class="lt-item" @click="openCompany(it.company)" :title="'Open ' + it.company">
+              <div class="lt-item" :class="'lt-t-' + tickerTone(it)" @click="openCompany(it.company)" :title="'Open ' + it.company">
                 <span class="lt-dot" :class="tickerDot(it)"></span>
                 <span class="lt-name" x-text="it.company"></span>
                 <span x-html="tickerMessage(it)"></span>
@@ -3660,6 +3670,11 @@
                 <span class="inline-block mt-1 text-xs font-medium px-2 py-1 rounded-full"
                   :class="detail.company.Status === 'Completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'"
                   x-text="detail.company.Status || 'Running'"></span>
+                <button type="button" x-show="detail.company.Status !== 'Completed'" @click="toggleTickerHidden()"
+                  class="inline-block mt-1 ml-1 text-xs font-medium px-2 py-1 rounded-full border transition-colors"
+                  :class="isTickerHidden(detail.company.Company_Name) ? 'bg-slate-100 text-slate-500 border-slate-200 hover:bg-slate-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'"
+                  :title="isTickerHidden(detail.company.Company_Name) ? 'Show this drive in the live strip at the top again' : 'Stop showing this drive in the live strip at the top'"
+                  x-text="isTickerHidden(detail.company.Company_Name) ? 'Hidden from live ticker \u00b7 show' : 'On the live ticker \u00b7 hide'"></button>
               </div>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
@@ -6901,7 +6916,8 @@ function app() {
     noticeBoard: { loading: false, saving: false, saved: false, shown: false, url: '', note: '', noteSaving: false, subscribers: 0, pushReady: false },
     noticeNotify: true,   // also send a phone notification when posting to the Notice Board
     noticePreviewOpen: true,
-    ticker: { items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0, speed: 55, dur: 30 },   // speed = pixels per second
+    backup: { text: '', state: '' },
+    ticker: { hidden: [], items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0, speed: 100, dur: 30 },   // speed = pixels per second
     noticeConfirm: { open: false, what: '', run: null },
     noticeUsage: { loaded: false, loading: false, devices: 0, installed: 0, notificationsOn: 0, active7: 0, since: 0, phonesRegistered: 0, platforms: {} },
     noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', status: '', statusOk: true },
@@ -12352,6 +12368,7 @@ function app() {
       this.stopLiveTicker();
       if (!this._tickerResize) { this._tickerResize = () => this.measureTicker(); window.addEventListener('resize', this._tickerResize); }
       this.loadLiveTicker();
+      this.loadBackupStatus();
       this.ticker.tick = 0;
       this.ticker.timer = setInterval(() => {
         this.ticker.now = Date.now();                                   // keeps "closes in ..." moving
@@ -12368,7 +12385,7 @@ function app() {
     loadLiveTicker() {
       google.script.run
         .withSuccessHandler(res => {
-          if (res && res.success) { this.ticker.items = res.items || []; this.ticker.loaded = true; this.ticker.error = false; this.measureTicker(); }
+          if (res && res.success) { this.ticker.items = res.items || []; this.ticker.hidden = res.hidden || []; this.ticker.loaded = true; this.ticker.error = false; this.measureTicker(); }
           else if (!this.ticker.loaded) this.ticker.error = true;       // never show a broken strip; keep the last good one once loaded
         })
         .withFailureHandler(() => { if (!this.ticker.loaded) this.ticker.error = true; })
@@ -12380,11 +12397,24 @@ function app() {
       const m = Math.floor(diff / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
       return d >= 1 ? d + 'd ' + (h % 24) + 'h' : (h >= 1 ? h + 'h ' + (m % 60) + 'm' : Math.max(m, 1) + 'm');
     },
+    // red = needs you now, amber = keep an eye on it, none = normal
+    tickerTone(it) {
+      if (it.kind === 'registration' && it.closesAt) {
+        const left = Date.parse(it.closesAt) - this.ticker.now;
+        if (left < 3 * 3600000) return 'red';          // closing within 3 hours
+        if (left < 24 * 3600000) return 'amber';       // closing within a day
+      }
+      if (it.kind === 'round' && it.total >= 10 && it.pending / it.total >= 0.5) return 'amber';   // half or more still waiting for a result
+      return 'none';
+    },
     tickerDot(it) {
-      if (it.kind === 'registration') return 'bg-emerald-400';
-      if (it.kind === 'round') return 'bg-sky-400';
-      if (it.kind === 'closed') return 'bg-amber-400';
-      return 'bg-slate-400';
+      const tone = this.tickerTone(it);
+      if (tone === 'red') return 'lt-d-red';
+      if (tone === 'amber') return 'lt-d-amber';
+      if (it.kind === 'registration') return 'lt-d-green';
+      if (it.kind === 'round') return 'lt-d-blue';
+      if (it.kind === 'closed') return 'lt-d-amber';
+      return 'lt-d-grey';
     },
     tickerMessage(it) {
       const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -12403,6 +12433,29 @@ function app() {
       }
       if (it.kind === 'closed') return '\u00b7 Registrations closed \u00b7 ' + n(it.registered) + ' registered';
       return '\u00b7 ' + esc(it.stage || 'In progress');
+    },
+    loadBackupStatus() {
+      google.script.run
+        .withSuccessHandler(res => { if (res && res.success) this.backup = { text: res.text || '', state: res.state || '' }; })
+        .withFailureHandler(() => {})
+        .getBackupStatus(this.adminToken);
+    },
+    isTickerHidden(name) {
+      const k = String(name || '').trim().toLowerCase();
+      return (this.ticker.hidden || []).some(n => String(n).trim().toLowerCase() === k);
+    },
+    toggleTickerHidden() {
+      const name = this.detail.company.Company_Name;
+      const hide = !this.isTickerHidden(name);
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!res || !res.success) { this.showToast((res && res.message) || 'Could not change this', 'error'); return; }
+          this.ticker.hidden = res.hidden || [];
+          this.showToast(hide ? name + ' is now hidden from the live ticker' : name + ' is back on the live ticker');
+          this.loadLiveTicker();
+        })
+        .withFailureHandler(err => this.showToast('Error: ' + err.message, 'error'))
+        .setTickerHidden(this.adminToken, name, hide);
     },
     // Same on-screen speed whatever is in the strip: measure one copy of the text and divide by pixels-per-second.
     measureTicker() {

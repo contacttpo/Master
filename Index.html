@@ -1642,6 +1642,10 @@
               class="text-sm font-medium border border-indigo-200 text-indigo-700 hover:bg-indigo-50 bg-white px-4 py-2 rounded-lg whitespace-nowrap transition-colors">
               + Add Student
             </button>
+            <button @click="openEditStudentLookup()"
+              class="text-sm font-medium border border-indigo-200 text-indigo-700 hover:bg-indigo-50 bg-white px-4 py-2 rounded-lg whitespace-nowrap transition-colors">
+              ✎ Edit Student
+            </button>
             <label class="cursor-pointer text-sm bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg whitespace-nowrap">
               <span x-text="masterUploading ? 'Uploading...' : 'Import / Update CSV or Excel'"></span>
               <input type="file" accept=".csv,.xlsx,.xls" class="hidden" @change="handleMasterCSVUpload($event)" :disabled="masterUploading">
@@ -3224,6 +3228,29 @@
         </div>
       </div>
     </section>
+
+    <!-- ===================== EDIT STUDENT — FIND BY ENROLLMENT (MASTER DATA) ===================== -->
+    <div x-show="showEditStudentLookup" x-cloak
+         class="fixed inset-0 bg-black/40 z-40 flex items-center justify-center p-4"
+         @click.self="showEditStudentLookup = false">
+      <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-semibold text-lg">Edit Student</h3>
+          <button @click="showEditStudentLookup = false" class="text-slate-400 hover:text-red-500 text-xl leading-none transition-colors">&times;</button>
+        </div>
+        <label class="text-xs font-medium text-slate-500">Enrollment No.</label>
+        <input type="text" id="editStudentLookupInput" x-model="editStudentLookupEnrollment"
+          @keydown.enter="findStudentForEdit()" placeholder="Type the student's enrollment number"
+          class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+        <div class="flex justify-end gap-2 mt-4">
+          <button @click="showEditStudentLookup = false" class="px-4 py-2 text-sm rounded-lg text-slate-600 border border-slate-200 hover:bg-slate-200 hover:text-slate-800 transition-colors">Cancel</button>
+          <button @click="findStudentForEdit()" :disabled="editStudentLookupLoading"
+            class="px-4 py-2 text-sm rounded-lg bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-700 hover:to-indigo-600 text-white font-medium disabled:opacity-50">
+            <span x-text="editStudentLookupLoading ? 'Finding…' : 'Find & Edit'"></span>
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- ===================== ADD / EDIT STUDENT (MASTER DATA) MODAL ===================== -->
     <div x-show="showStudentMasterModal" x-cloak
@@ -6929,7 +6956,7 @@ function app() {
     noticeNotify: true,   // also send a phone notification when posting to the Notice Board
     noticePreviewOpen: true,
     backup: { text: '', state: '' },
-    ticker: { hidden: [], items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0, speed: 60, dur: 30 },   // speed = pixels per second
+    ticker: { hidden: [], items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0, speed: 100, dur: 30 },   // speed = pixels per second
     noticeConfirm: { open: false, what: '', run: null },
     noticeUsage: { loaded: false, loading: false, devices: 0, installed: 0, notificationsOn: 0, active7: 0, since: 0, phonesRegistered: 0, platforms: {} },
     noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', status: '', statusOk: true },
@@ -7047,6 +7074,9 @@ function app() {
     showStudentMasterModal: false,
     studentMasterSaving: false,
     studentMasterForm: {},
+    showEditStudentLookup: false,
+    editStudentLookupEnrollment: '',
+    editStudentLookupLoading: false,
     blankStudentMasterForm: {
       College: '', Enrollment: '', Name: '', Aadhar: '', DOB: '', Gender: '', Category: '',
       Father_Name: '', Mother_Name: '', Student_Mob: '', Parent_Mob: '', Personal_Email: '', College_Email: '',
@@ -8694,9 +8724,49 @@ function app() {
     // ---------- Students Master: manual add/edit ----------
     openAddStudentModal(existing) {
       this.studentMasterForm = existing
-        ? { ...existing, _isEdit: true }
+        ? { ...this.blankStudentMasterForm, ...existing, _isEdit: true }
         : { ...this.blankStudentMasterForm, _isEdit: false };
       this.showStudentMasterModal = true;
+    },
+
+    // "Edit Student" button: ask for an enrollment number, load that
+    // student's full master record, and open the same form Add Student uses
+    // (Enrollment is locked in edit mode; saving updates the existing row).
+    openEditStudentLookup() {
+      this.editStudentLookupEnrollment = '';
+      this.showEditStudentLookup = true;
+      this.$nextTick(() => {
+        const el = document.getElementById('editStudentLookupInput');
+        if (el) el.focus();
+      });
+    },
+
+    findStudentForEdit() {
+      const enrollment = (this.editStudentLookupEnrollment || '').trim();
+      if (!enrollment) {
+        this.showToast('Enter an enrollment number', 'error');
+        return;
+      }
+      this.editStudentLookupLoading = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          this.editStudentLookupLoading = false;
+          if (!res || !res.success) {
+            this.showToast((res && res.message) || 'Could not look up the student', 'error');
+            return;
+          }
+          if (!res.found) {
+            this.showToast('No student with enrollment "' + enrollment + '" in Student Master Data', 'error');
+            return;
+          }
+          this.showEditStudentLookup = false;
+          this.openAddStudentModal(res.data);
+        })
+        .withFailureHandler(err => {
+          this.editStudentLookupLoading = false;
+          this.showToast('Error: ' + err.message, 'error');
+        })
+        .getStudentMasterRecord(enrollment);
     },
 
     saveStudentMasterManual() {

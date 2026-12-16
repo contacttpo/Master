@@ -6544,17 +6544,29 @@
                        collects beyond the six base fields above (Aadhar, DOB,
                        Course, 10th/12th %, etc.), or whatever's already on this
                        company's sheet from a CSV/Excel upload. -->
-                  <template x-for="f in regExtraFieldDefs" :key="f.key">
+                  <template x-for="f in regExtraFieldDefs.filter(x => x.key !== 'CV_File_Name' && x.key !== 'CV_File_URL')" :key="f.key">
                     <div>
                       <label class="text-xs font-medium text-slate-500" x-text="f.label"></label>
                       <input type="text" x-model="registeredStudentForm[f.key]" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
                     </div>
                   </template>
                   <p x-show="regExtraFieldDefsLoading" class="col-span-full text-xs text-slate-400">Loading this company's extra fields…</p>
+                  <!-- CV upload (optional) — saved to the same Drive folder / sheet
+                       columns as a CV the student uploads on the registration form. -->
+                  <div class="col-span-2 sm:col-span-2">
+                    <label class="text-xs font-medium text-slate-500">CV (PDF or Word, max 5 MB)</label>
+                    <input type="file" id="regCVInput" accept=".pdf,.doc,.docx" @change="onRegCVSelected($event)"
+                      class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white">
+                    <p x-show="registeredStudentForm._isEdit && registeredStudentForm.CV_File_URL" class="text-xs text-slate-500 mt-1">
+                      Current CV:
+                      <a :href="registeredStudentForm.CV_File_URL" target="_blank" rel="noopener" class="text-indigo-600 underline" x-text="registeredStudentForm.CV_File_Name || 'View CV'"></a>
+                      — choose a file above only if you want to replace it.
+                    </p>
+                  </div>
                   <div class="flex items-end gap-2 col-span-2">
-                    <button @click="registeredStudentForm._show = false" class="px-3 py-2 text-sm rounded-lg text-slate-600 border border-slate-200 hover:bg-slate-200 hover:text-slate-800 transition-colors">Cancel</button>
-                    <button @click="saveRegisteredStudentManual()" class="px-4 py-2 text-sm rounded-lg bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-700 hover:to-indigo-600 text-white font-medium">
-                      <span x-text="registeredStudentForm._isEdit ? 'Update' : 'Save'"></span>
+                    <button @click="registeredStudentForm._show = false" :disabled="regCVUploading" class="px-3 py-2 text-sm rounded-lg text-slate-600 border border-slate-200 hover:bg-slate-200 hover:text-slate-800 transition-colors disabled:opacity-50">Cancel</button>
+                    <button @click="saveRegisteredStudentManual()" :disabled="regCVUploading" class="px-4 py-2 text-sm rounded-lg bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-700 hover:to-indigo-600 text-white font-medium disabled:opacity-50">
+                      <span x-text="regCVUploading ? 'Uploading CV…' : (registeredStudentForm._isEdit ? 'Update' : 'Save')"></span>
                     </button>
                   </div>
                 </div>
@@ -6917,7 +6929,7 @@ function app() {
     noticeNotify: true,   // also send a phone notification when posting to the Notice Board
     noticePreviewOpen: true,
     backup: { text: '', state: '' },
-    ticker: { hidden: [], items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0, speed: 100, dur: 30 },   // speed = pixels per second
+    ticker: { hidden: [], items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0, speed: 60, dur: 30 },   // speed = pixels per second
     noticeConfirm: { open: false, what: '', run: null },
     noticeUsage: { loaded: false, loading: false, devices: 0, installed: 0, notificationsOn: 0, active7: 0, since: 0, phonesRegistered: 0, platforms: {} },
     noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', status: '', statusOk: true },
@@ -6967,6 +6979,10 @@ function app() {
     // Reg__<Company> sheet, not just the fixed six.
     regExtraFieldDefs: [],
     regExtraFieldDefsLoading: false,
+    // CV chosen in the manual Add/Edit Registered Student form (uploaded
+    // right after the student row itself is saved).
+    regCVFile: null,
+    regCVUploading: false,
     markingAllAttendance: false,
     bulkAttendanceMarkAs: 'Present',
     bulkAttendanceRestAs: 'Absent',
@@ -12724,6 +12740,9 @@ function app() {
     },
 
     openRegisteredStudentForm(existing) {
+      this.regCVFile = null;
+      const cvInput = document.getElementById('regCVInput');
+      if (cvInput) cvInput.value = '';
       const extraDefaults = {};
       this.regExtraFieldDefs.forEach(f => { extraDefaults[f.key] = ''; });
       if (existing) {
@@ -12772,16 +12791,73 @@ function app() {
       }
       google.script.run
         .withSuccessHandler(res => {
-          if (res.success) {
+          if (!res.success) {
+            this.showToast(res.message || 'Failed to save student', 'error');
+            return;
+          }
+          const cv = this.regCVFile;
+          if (!cv) {
             this.showToast('Student saved');
             this.registeredStudentForm._show = false;
             this.loadRegisteredStudents();
-          } else {
-            this.showToast(res.message || 'Failed to save student', 'error');
+            return;
           }
+          // Student row is saved — now upload the CV against that row.
+          this.regCVUploading = true;
+          const company = payload.Company_Name;
+          const enrollment = payload.Enrollment_No;
+          const reader = new FileReader();
+          reader.onerror = () => {
+            this.regCVUploading = false;
+            this.showToast('Student saved, but the CV file could not be read. Click Edit on the student to try again.', 'error');
+            this.registeredStudentForm._show = false;
+            this.loadRegisteredStudents();
+          };
+          reader.onload = () => {
+            const base64Data = String(reader.result).split(',')[1] || '';
+            google.script.run
+              .withSuccessHandler(r => {
+                this.regCVUploading = false;
+                if (r && r.success) {
+                  this.showToast('Student and CV saved');
+                  if (r.warning) this.showToast(r.warning, 'error');
+                } else {
+                  this.showToast('Student saved, but CV upload failed: ' + ((r && r.message) || 'unknown error') + ' — click Edit on the student to retry.', 'error');
+                }
+                this.registeredStudentForm._show = false;
+                this.loadRegisteredStudents();
+              })
+              .withFailureHandler(err => {
+                this.regCVUploading = false;
+                this.showToast('Student saved, but CV upload failed: ' + err.message + ' — click Edit on the student to retry.', 'error');
+                this.registeredStudentForm._show = false;
+                this.loadRegisteredStudents();
+              })
+              .uploadRegisteredStudentCV(company, enrollment, { base64Data: base64Data, fileName: cv.name, mimeType: cv.type || '' }, this.adminToken);
+          };
+          reader.readAsDataURL(cv);
         })
         .withFailureHandler(err => this.showToast('Error: ' + err.message, 'error'))
         .saveRegisteredStudent(payload, this.adminToken);
+    },
+
+    onRegCVSelected(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) { this.regCVFile = null; return; }
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      if (['pdf', 'doc', 'docx'].indexOf(ext) === -1) {
+        this.showToast('CV must be a PDF or Word document (.pdf, .doc, .docx).', 'error');
+        event.target.value = '';
+        this.regCVFile = null;
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        this.showToast('CV file is too large — please choose a file under 5 MB.', 'error');
+        event.target.value = '';
+        this.regCVFile = null;
+        return;
+      }
+      this.regCVFile = file;
     },
 
     removeRegisteredStudent(enrollmentNo) {

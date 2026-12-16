@@ -321,6 +321,7 @@
   // ---------- "already registered" status for this student ----------
   var LS_MY = 'nb_my_reg';
   var myReg = {};            // normalised company name -> true, for drives this student has registered for
+  var myState = '', myCount = 0, myChecked = 0, myList = [], myOpen = false;   // result of the last check, shown in the strip under the app box
   function normCo(n) { return String(n || '').trim().toLowerCase().replace(/\s+/g, ' '); }
   function applyMyStatus() {
     var cards = boardEl.querySelectorAll('.card');
@@ -330,13 +331,15 @@
     var enroll = lsStr(LS_ENROLL);
     if (!enroll) return;
     gs('getNoticeMyStatus', enroll).then(function (r) {
-      if (!r || !r.success) return;
+      if (!r || !r.success) { myState = 'fail'; renderMyBox(); return; }
       var m = {}, list = r.registered || [];
       list.forEach(function (n) { m[normCo(n)] = true; });
       var changed = Object.keys(m).sort().join('|') !== Object.keys(myReg).sort().join('|');
       myReg = m; lsSet(LS_MY, list);
+      myState = 'ok'; myCount = list.length; myChecked = r.checked || 0; myList = list.slice().sort();
+      renderMyBox();
       if (changed) applyMyStatus();
-    }).catch(function () {});
+    }).catch(function () { myState = 'fail'; renderMyBox(); });
   }
 
   // ---------- drive cards ----------
@@ -763,11 +766,45 @@
       return;
     }
     var ln = el('div', 'line');
-    ln.appendChild(el('span', '', '\u2713 Registrations shown for ' + maskEnroll(enrolled)));
+    var info = '\u2713 Registrations shown for ' + maskEnroll(enrolled);
+    if (myState === 'fail') info += ' \u00b7 could not check just now';
+    ln.appendChild(el('span', '', info));
+    var acts = el('div', 'acts'); acts.style.display = 'flex'; acts.style.gap = '12px';
+    var rc = el('button', 'linkbtn', 'Re-check'); rc.type = 'button';
+    rc.onclick = function () { myState = ''; renderMyBox(); refreshMyStatus(); };
+    acts.appendChild(rc);
     var ch = el('button', 'linkbtn', 'Change'); ch.type = 'button';
     ch.onclick = function () { openModal(); showEnrollStep('status'); };
-    ln.appendChild(ch);
+    acts.appendChild(ch);
+    ln.appendChild(acts);
     myBox.appendChild(ln);
+
+    // "Registered for 2 of the last 3 drives" — tap it to see the company names.
+    if (myState === 'ok') {
+      var sum = el('div', 'line'); sum.style.marginTop = '6px';
+      var lastN = myChecked || myCount;
+      var drivesWord = lastN === 1 ? 'drive' : 'drives';
+      if (myCount > 0) {
+        var lbl = el('span', '', 'Registered for ');
+        var tg = el('button', 'linkbtn', myCount + ' of the last ' + lastN + ' ' + drivesWord + (myOpen ? ' \u25b4' : ' \u25be'));
+        tg.type = 'button'; tg.style.fontWeight = '700';
+        tg.onclick = function () { myOpen = !myOpen; renderMyBox(); };
+        lbl.appendChild(tg); sum.appendChild(lbl);
+      } else {
+        sum.appendChild(el('span', '', 'Not registered for any of the last ' + lastN + ' ' + drivesWord));
+      }
+      myBox.appendChild(sum);
+      if (myOpen && myCount > 0) {
+        var ul = document.createElement('ul');
+        ul.style.cssText = 'margin:8px 0 0;padding:0;list-style:none;font-size:.84rem;';
+        myList.forEach(function (n) {
+          var li = el('li', '', '\u2713 ' + n);
+          li.style.cssText = 'padding:5px 0;border-top:1px solid var(--line);';
+          ul.appendChild(li);
+        });
+        myBox.appendChild(ul);
+      }
+    }
   }
 
   // ---------- the pop-up ----------
@@ -964,6 +1001,7 @@
 
   // Show what this device saw last time right away, then update it.
   (lsGet(LS_MY) || []).forEach(function (n) { myReg[normCo(n)] = true; });
+  myList = (lsGet(LS_MY) || []).slice().sort();
   logos = lsGet(LS_LOGOS) || {};
   var saved = lsGet(LS_DATA);
   if (saved && saved.drives) {

@@ -321,7 +321,7 @@
   // ---------- "already registered" status for this student ----------
   var LS_MY = 'nb_my_reg';
   var myReg = {};            // normalised company name -> true, for drives this student has registered for
-  var myState = '', myCount = 0, myChecked = 0, myList = [], myOpen = false, myWhy = [], myWhyOpen = false;   // result of the last check, shown in the strip under the app box
+  var myState = '', myCount = 0, myChecked = 0, myList = [], myOpen = false;   // result of the last check, shown in the strip under the app box
   function normCo(n) { return String(n || '').trim().toLowerCase().replace(/\s+/g, ' '); }
   function applyMyStatus() {
     var cards = boardEl.querySelectorAll('.card');
@@ -336,7 +336,7 @@
       list.forEach(function (n) { m[normCo(n)] = true; });
       var changed = Object.keys(m).sort().join('|') !== Object.keys(myReg).sort().join('|');
       myReg = m; lsSet(LS_MY, list);
-      myState = 'ok'; myCount = list.length; myChecked = r.checked || 0; myList = list.slice().sort(); myWhy = r.why || [];
+      myState = 'ok'; myCount = list.length; myChecked = r.checked || 0; myList = list.slice().sort();
       renderMyBox();
       if (changed) applyMyStatus();
     }).catch(function () { myState = 'fail'; renderMyBox(); });
@@ -793,29 +793,7 @@
       } else {
         sum.appendChild(el('span', '', 'Not registered for any of the last ' + lastN + ' ' + drivesWord));
       }
-      if (myWhy.length) {
-        var wy = el('button', 'linkbtn', myWhyOpen ? 'Hide details' : 'Why not the others?');
-        wy.type = 'button';
-        wy.onclick = function () { myWhyOpen = !myWhyOpen; renderMyBox(); };
-        sum.appendChild(wy);
-      }
       myBox.appendChild(sum);
-      if (myWhyOpen && myWhy.length) {
-        var wl = document.createElement('ul');
-        wl.style.cssText = 'margin:8px 0 0;padding:0;list-style:none;font-size:.8rem;color:var(--muted);';
-        myWhy.forEach(function (w) {
-          var t;
-          if (w.error) t = 'could not be checked';
-          else if (!w.sheets) t = 'no registration list exists for this drive yet';
-          else if (!w.rows) t = 'the registration list is empty';
-          else t = w.rows + ' registered, ' + maskEnroll(lsStr(LS_ENROLL)) + ' is not among them' +
-            (w.tail ? ' (' + w.tail + ' entr' + (w.tail === 1 ? 'y ends' : 'ies end') + ' with the same last 4 characters but differ \u2014 the number may have been typed differently)' : '');
-          var li = el('li', '', w.name + ' \u2014 ' + t);
-          li.style.cssText = 'padding:5px 0;border-top:1px solid var(--line);';
-          wl.appendChild(li);
-        });
-        myBox.appendChild(wl);
-      }
       if (myOpen && myCount > 0) {
         var ul = document.createElement('ul');
         ul.style.cssText = 'margin:8px 0 0;padding:0;list-style:none;font-size:.84rem;';

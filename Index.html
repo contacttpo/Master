@@ -295,6 +295,24 @@
     background: rgba(255,255,255,.10) !important; color: #cfe0f1 !important; box-shadow: none !important;
   }
   aside nav a:hover svg { background: rgba(255,255,255,.18) !important; color: #fff !important; }
+  /* ---- Live ticker (top of the app) ---- */
+  .lt-bar { background: linear-gradient(90deg, #16233f, #1f3a6b); color: #e8eefc; display: flex; align-items: stretch; overflow: hidden;
+    border-bottom: 2px solid #e3a63a; font-size: 13px; }
+  .lt-live { flex: 0 0 auto; display: flex; align-items: center; gap: 7px; padding: 0 12px; background: #0f1a30; font-weight: 800; letter-spacing: .06em; font-size: 11px; color: #fff; z-index: 1; }
+  .lt-live i { width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 0 rgba(52,211,153,.7); animation: lt-pulse 1.8s infinite; }
+  @keyframes lt-pulse { 70% { box-shadow: 0 0 0 7px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
+  .lt-view { flex: 1; min-width: 0; overflow: hidden; display: flex; align-items: center; }
+  .lt-track { display: inline-flex; white-space: nowrap; animation: lt-scroll var(--lt-dur, 40s) linear infinite; will-change: transform; }
+  .lt-bar:hover .lt-track, .lt-bar.lt-paused .lt-track { animation-play-state: paused; }
+  @keyframes lt-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  .lt-copy { display: inline-flex; align-items: center; min-width: 100vw; }
+  .lt-item { display: inline-flex; align-items: center; gap: 7px; padding: 9px 26px 9px 18px; cursor: pointer; border-right: 1px solid rgba(255,255,255,.14); }
+  .lt-item:hover { background: rgba(255,255,255,.08); }
+  .lt-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
+  .lt-name { font-weight: 800; color: #fff; }
+  .lt-num { font-weight: 800; color: #fbd38d; }
+  .lt-soon { color: #fca5a5; font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) { .lt-track { animation: none; } .lt-view { overflow-x: auto; } .lt-copy + .lt-copy { display: none; } }
   /* ---- Notice Board card preview (mirrors the student page) ---- */
   .nbp { background: #fff; border: 1px solid #e2e8f0; border-top: 4px solid #e3a63a; border-radius: 16px; padding: 14px 16px 16px; box-shadow: 0 6px 18px -10px rgba(22,35,63,.35); max-width: 420px; }
   .nbp-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
@@ -1020,6 +1038,30 @@
 
   <!-- ===================== MAIN CONTENT COLUMN ===================== -->
   <div x-show="loggedIn" class="flex-1 min-w-0">
+
+  <!-- ===================== LIVE TICKER: every drive that is not completed, with its numbers ===================== -->
+  <div x-show="ticker.loaded && !ticker.error" x-cloak class="lt-bar md:sticky md:top-0 z-20" :class="ticker.paused ? 'lt-paused' : ''"
+       @touchstart.passive="ticker.paused = true" @touchend.passive="setTimeout(() => ticker.paused = false, 4000)">
+    <div class="lt-live"><i></i><span x-text="ticker.items.length ? ('LIVE · ' + ticker.items.length) : 'LIVE'"></span></div>
+    <div class="lt-view">
+      <template x-if="!ticker.items.length">
+        <div class="px-4 py-2.5 text-slate-300">No drive is running right now.</div>
+      </template>
+      <div class="lt-track" x-show="ticker.items.length" :style="'--lt-dur:' + tickerDuration() + 's'">
+        <template x-for="copy in [0, 1]" :key="copy">
+          <div class="lt-copy">
+            <template x-for="it in ticker.items" :key="copy + it.company">
+              <div class="lt-item" @click="openCompany(it.company)" :title="'Open ' + it.company">
+                <span class="lt-dot" :class="tickerDot(it)"></span>
+                <span class="lt-name" x-text="it.company"></span>
+                <span x-html="tickerMessage(it)"></span>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
 
   <!-- ===================== TOAST ===================== -->
   <div x-show="toast.show" x-transition @click="toast.show = false"
@@ -6854,6 +6896,7 @@ function app() {
     noticeBoard: { loading: false, saving: false, saved: false, shown: false, url: '', note: '', noteSaving: false, subscribers: 0, pushReady: false },
     noticeNotify: true,   // also send a phone notification when posting to the Notice Board
     noticePreviewOpen: true,
+    ticker: { items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0 },
     noticeConfirm: { open: false, what: '', run: null },
     noticeUsage: { loaded: false, loading: false, devices: 0, installed: 0, notificationsOn: 0, active7: 0, since: 0, phonesRegistered: 0, platforms: {} },
     noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', status: '', statusOk: true },
@@ -7058,6 +7101,7 @@ function app() {
     toast: { show: false, message: '', type: 'success' },
 
     init() {
+      this.$watch('loggedIn', v => { if (v) this.startLiveTicker(); else this.stopLiveTicker(); });
       // Google Apps Script serves this page inside a sandboxed, cross-origin
       // iframe (a *.googleusercontent.com content frame). On some mobile
       // browsers — especially in-app browsers (WhatsApp/Instagram-style
@@ -12296,6 +12340,66 @@ function app() {
         .withSuccessHandler(r => { cfgRes = r || { success: false }; finish(); })
         .withFailureHandler(fail('current setup'))
         .getRegistrationFormConfig(company);
+    },
+
+    // ---- Live ticker ----
+    startLiveTicker() {
+      this.stopLiveTicker();
+      this.loadLiveTicker();
+      this.ticker.tick = 0;
+      this.ticker.timer = setInterval(() => {
+        this.ticker.now = Date.now();                                   // keeps "closes in ..." moving
+        this.ticker.tick++;
+        if (this.ticker.tick % 2 === 0 && document.visibilityState !== 'hidden') this.loadLiveTicker();   // fresh numbers every minute
+      }, 30000);
+    },
+    stopLiveTicker() {
+      if (this.ticker.timer) clearInterval(this.ticker.timer);
+      this.ticker.timer = null;
+      this.ticker.loaded = false;
+    },
+    loadLiveTicker() {
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.success) { this.ticker.items = res.items || []; this.ticker.loaded = true; this.ticker.error = false; }
+          else if (!this.ticker.loaded) this.ticker.error = true;       // never show a broken strip; keep the last good one once loaded
+        })
+        .withFailureHandler(() => { if (!this.ticker.loaded) this.ticker.error = true; })
+        .getLiveTicker();
+    },
+    tickerLeft(iso) {
+      const diff = Date.parse(iso) - this.ticker.now;
+      if (!(diff > 0)) return '';
+      const m = Math.floor(diff / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+      return d >= 1 ? d + 'd ' + (h % 24) + 'h' : (h >= 1 ? h + 'h ' + (m % 60) + 'm' : Math.max(m, 1) + 'm');
+    },
+    tickerDot(it) {
+      if (it.kind === 'registration') return 'bg-emerald-400';
+      if (it.kind === 'round') return 'bg-sky-400';
+      if (it.kind === 'closed') return 'bg-amber-400';
+      return 'bg-slate-400';
+    },
+    tickerMessage(it) {
+      const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      const n = v => '<span class="lt-num">' + esc(v) + '</span>';
+      if (it.kind === 'registration') {
+        const left = it.closesAt ? this.tickerLeft(it.closesAt) : '';
+        const soon = it.closesAt && (Date.parse(it.closesAt) - this.ticker.now) < 3 * 3600000;
+        return '\u00b7 REGISTRATIONS OPEN \u00b7 ' + n(it.registered) + ' registered till now' +
+          (left ? ' \u00b7 <span class="' + (soon ? 'lt-soon' : '') + '">closes in ' + esc(left) + '</span>' : '');
+      }
+      if (it.kind === 'round') {
+        const where = esc(it.round) + (it.roundsTotal > 1 ? ' (round ' + it.roundNo + ' of ' + it.roundsTotal + ')' : '');
+        if (!it.total) return '\u00b7 ' + where + ' yet to start \u00b7 ' + n(it.registered) + ' registered';
+        return '\u00b7 ' + where + ' is going on \u00b7 ' + n(it.shortlisted) + ' shortlisted so far' +
+          (it.pending ? ' \u00b7 ' + n(it.pending) + ' awaiting result' : '') + ' \u00b7 ' + n(it.total) + ' appeared';
+      }
+      if (it.kind === 'closed') return '\u00b7 Registrations closed \u00b7 ' + n(it.registered) + ' registered';
+      return '\u00b7 ' + esc(it.stage || 'In progress');
+    },
+    tickerDuration() {
+      const chars = this.ticker.items.reduce((a, it) => a + it.company.length + 70, 0);
+      return Math.max(30, Math.round(chars * 0.16));                    // slower when there is more to read
     },
 
     // ---- Copy the form setup from another company ----

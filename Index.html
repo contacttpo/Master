@@ -298,6 +298,11 @@
   /* ---- Live ticker (top of the app) ---- */
   .lt-bar { background: linear-gradient(90deg, #16233f, #1f3a6b); color: #e8eefc; display: flex; align-items: stretch; overflow: hidden;
     border-bottom: 2px solid #e3a63a; font-size: 13px; }
+  .lt-fixed { position: fixed; top: 0; left: 0; right: 0; z-index: 55; height: var(--lt-h); }
+  body.lt-on { padding-top: var(--lt-h); }
+  body.lt-on .app-mobile-top { top: var(--lt-h); }                         /* the phone header sticks just under the ticker */
+  body.lt-on aside { top: var(--lt-h); }                                   /* the phone menu drawer starts under it too */
+  :root { --lt-h: 38px; }
   .lt-live { flex: 0 0 auto; display: flex; align-items: center; gap: 7px; padding: 0 12px; background: #0f1a30; font-weight: 800; letter-spacing: .06em; font-size: 11px; color: #fff; z-index: 1; }
   .lt-live i { width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 0 rgba(52,211,153,.7); animation: lt-pulse 1.8s infinite; }
   @keyframes lt-pulse { 70% { box-shadow: 0 0 0 7px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
@@ -711,7 +716,7 @@
   <div x-show="loggedIn" class="md:flex min-h-screen">
 
   <!-- Mobile top bar: hamburger + brand, shown only below md -->
-  <div x-show="loggedIn" class="md:hidden sticky top-0 z-30 bg-white border-b border-slate-200 flex items-center gap-3 px-4 py-3">
+  <div x-show="loggedIn" class="app-mobile-top md:hidden sticky top-0 z-30 bg-white border-b border-slate-200 flex items-center gap-3 px-4 py-3">
     <button @click="mobileNavOpen = true" class="text-slate-600 hover:text-slate-900 p-1 -ml-1" aria-label="Open menu">
       <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
@@ -1040,14 +1045,14 @@
   <div x-show="loggedIn" class="flex-1 min-w-0">
 
   <!-- ===================== LIVE TICKER: every drive that is not completed, with its numbers ===================== -->
-  <div x-show="ticker.loaded && !ticker.error" x-cloak class="lt-bar md:sticky md:top-0 z-20" :class="ticker.paused ? 'lt-paused' : ''"
+  <div x-show="ticker.loaded && !ticker.error" x-cloak class="lt-bar lt-fixed" :class="ticker.paused ? 'lt-paused' : ''"
        @touchstart.passive="ticker.paused = true" @touchend.passive="setTimeout(() => ticker.paused = false, 4000)">
     <div class="lt-live"><i></i><span x-text="ticker.items.length ? ('LIVE · ' + ticker.items.length) : 'LIVE'"></span></div>
     <div class="lt-view">
       <template x-if="!ticker.items.length">
         <div class="px-4 py-2.5 text-slate-300">No drive is running right now.</div>
       </template>
-      <div class="lt-track" x-show="ticker.items.length" :style="'--lt-dur:' + tickerDuration() + 's'">
+      <div class="lt-track" x-show="ticker.items.length" :style="'--lt-dur:' + ticker.dur + 's'">
         <template x-for="copy in [0, 1]" :key="copy">
           <div class="lt-copy">
             <template x-for="it in ticker.items" :key="copy + it.company">
@@ -6896,7 +6901,7 @@ function app() {
     noticeBoard: { loading: false, saving: false, saved: false, shown: false, url: '', note: '', noteSaving: false, subscribers: 0, pushReady: false },
     noticeNotify: true,   // also send a phone notification when posting to the Notice Board
     noticePreviewOpen: true,
-    ticker: { items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0 },
+    ticker: { items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0, speed: 100, dur: 30 },   // speed = pixels per second
     noticeConfirm: { open: false, what: '', run: null },
     noticeUsage: { loaded: false, loading: false, devices: 0, installed: 0, notificationsOn: 0, active7: 0, since: 0, phonesRegistered: 0, platforms: {} },
     noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', status: '', statusOk: true },
@@ -12345,6 +12350,7 @@ function app() {
     // ---- Live ticker ----
     startLiveTicker() {
       this.stopLiveTicker();
+      if (!this._tickerResize) { this._tickerResize = () => this.measureTicker(); window.addEventListener('resize', this._tickerResize); }
       this.loadLiveTicker();
       this.ticker.tick = 0;
       this.ticker.timer = setInterval(() => {
@@ -12357,11 +12363,12 @@ function app() {
       if (this.ticker.timer) clearInterval(this.ticker.timer);
       this.ticker.timer = null;
       this.ticker.loaded = false;
+      document.body.classList.remove('lt-on');
     },
     loadLiveTicker() {
       google.script.run
         .withSuccessHandler(res => {
-          if (res && res.success) { this.ticker.items = res.items || []; this.ticker.loaded = true; this.ticker.error = false; }
+          if (res && res.success) { this.ticker.items = res.items || []; this.ticker.loaded = true; this.ticker.error = false; this.measureTicker(); }
           else if (!this.ticker.loaded) this.ticker.error = true;       // never show a broken strip; keep the last good one once loaded
         })
         .withFailureHandler(() => { if (!this.ticker.loaded) this.ticker.error = true; })
@@ -12397,9 +12404,14 @@ function app() {
       if (it.kind === 'closed') return '\u00b7 Registrations closed \u00b7 ' + n(it.registered) + ' registered';
       return '\u00b7 ' + esc(it.stage || 'In progress');
     },
-    tickerDuration() {
-      const chars = this.ticker.items.reduce((a, it) => a + it.company.length + 70, 0);
-      return Math.max(30, Math.round(chars * 0.16));                    // slower when there is more to read
+    // Same on-screen speed whatever is in the strip: measure one copy of the text and divide by pixels-per-second.
+    measureTicker() {
+      this.$nextTick(() => {
+        const el = document.querySelector('.lt-copy');
+        if (el && el.scrollWidth) this.ticker.dur = Math.max(6, Math.round(el.scrollWidth / this.ticker.speed));
+        // reserve room under the fixed strip on every page
+        document.body.classList.toggle('lt-on', !!(this.loggedIn && this.ticker.loaded && !this.ticker.error));
+      });
     },
 
     // ---- Copy the form setup from another company ----

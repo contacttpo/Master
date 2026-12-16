@@ -131,6 +131,10 @@
   .appbox p { margin: 0 0 10px; font-size: .84rem; color: var(--muted); }
   .appbox .btn { margin-top: 0; }
   .appbox .line { font-size: .85rem; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .mybox { background: var(--card); border: 1px solid var(--line); border-left: 4px solid #047857; border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; font-size: .84rem; }
+  .mybox p { margin: 0 0 8px; color: var(--muted); }
+  .mybox .btn { margin-top: 0; }
+  .mybox .line { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .8rem; }
   .linkbtn { background: none; border: 0; color: var(--brand); cursor: pointer; font-size: .8rem; text-decoration: underline; padding: 0; }
   .btn.sec { background: transparent; color: var(--brand); border: 1px solid var(--line); margin-top: 10px; }
   .btn.sec:hover { background: var(--chip-bg); }
@@ -157,6 +161,7 @@
 <div class="wrap">
 
   <div id="appBox" class="appbox" hidden></div>
+  <div id="myBox" class="mybox" hidden></div>
 
   <div class="bar">
     <div class="count" id="count">&nbsp;</div>
@@ -411,9 +416,9 @@
     // This student already registered for this drive (known once they have entered their enrollment number on this phone).
     var isReg = !!myReg[normCo(d.name)];
     var titleBox = card.querySelector('.badges'), regBadge = card.querySelector('[data-reg]');
-    if (isReg && !regBadge && titleBox) { var rb = el('span', 'badge-reg', '\u2713 REGISTERED'); rb.setAttribute('data-reg', '1'); titleBox.appendChild(rb); }
+    if (isReg && !regBadge && titleBox) { var rb = el('span', 'badge-reg', '\u2713 ALREADY REGISTERED'); rb.setAttribute('data-reg', '1'); titleBox.appendChild(rb); }
     if (!isReg && regBadge) regBadge.parentNode.removeChild(regBadge);
-    if (isReg && !closed) { btn.textContent = 'You are registered \u2713  \u00b7  View details'; btn.classList.add('done'); }
+    if (isReg && !closed) { btn.textContent = 'You are already registered \u2713  \u00b7  View details'; btn.classList.add('done'); }
     else btn.classList.remove('done');
   }
 
@@ -743,6 +748,28 @@
     }
   }
 
+  // ---------- "your registrations" strip: works for every student, whether or not the app is installed ----------
+  var myBox = document.getElementById('myBox');
+  function renderMyBox() {
+    if (!myBox) return;
+    var enrolled = lsStr(LS_ENROLL);
+    myBox.hidden = false;
+    myBox.innerHTML = '';
+    if (!enrolled) {
+      myBox.appendChild(el('p', '', 'Already registered for a drive? Type your enrollment number and the drives you have registered for will show \u201cYou are already registered\u201d.'));
+      var chk = el('button', 'btn', '\u2713 Check my registrations'); chk.type = 'button';
+      chk.onclick = function () { openModal(); showEnrollStep('status'); };
+      myBox.appendChild(chk);
+      return;
+    }
+    var ln = el('div', 'line');
+    ln.appendChild(el('span', '', '\u2713 Registrations shown for ' + maskEnroll(enrolled)));
+    var ch = el('button', 'linkbtn', 'Change'); ch.type = 'button';
+    ch.onclick = function () { openModal(); showEnrollStep('status'); };
+    ln.appendChild(ch);
+    myBox.appendChild(ln);
+  }
+
   // ---------- the pop-up ----------
   function openModal() { modal.hidden = false; }
   function closeModal() { modal.hidden = true; modalBody.innerHTML = ''; }
@@ -753,8 +780,10 @@
 
   function showEnrollStep(mode) {
     modalBody.innerHTML = '';
-    modalBody.appendChild(title(mode === 'notify' ? 'Turn on notifications' : 'Install the Notice Board'));
-    modalBody.appendChild(el('p', '', 'Please type your enrollment number to continue. It lets the T&P Cell know this phone belongs to a student.'));
+    modalBody.appendChild(title(mode === 'notify' ? 'Turn on notifications' : (mode === 'status' ? 'Check my registrations' : 'Install the Notice Board')));
+    modalBody.appendChild(el('p', '', mode === 'status'
+      ? 'Type your enrollment number and this page will mark the drives you have already registered for.'
+      : 'Please type your enrollment number to continue. It lets the T&P Cell know this phone belongs to a student.'));
     var input = document.createElement('input');
     input.type = 'text'; input.placeholder = 'Enrollment number'; input.autocomplete = 'off';
     input.setAttribute('autocapitalize', 'characters'); input.setAttribute('autocorrect', 'off'); input.spellcheck = false;
@@ -775,7 +804,10 @@
         if (lsStr(LS_ENROLL) && lsStr(LS_ENROLL) !== res.enrollment) { myReg = {}; lsDel(LS_MY); applyMyStatus(); }
         lsPut(LS_ENROLL, res.enrollment); lsPut(LS_NAME, res.firstName || '');
         refreshMyStatus();
-        if (mode === 'notify') showNotifyStep(); else showInstallStep();
+        renderMyBox();
+        if (mode === 'notify') showNotifyStep();
+        else if (mode === 'status') { closeModal(); toast('Checking your registrations\u2026'); }
+        else showInstallStep();
       }).catch(function () { go.disabled = false; go.textContent = 'Continue'; err.textContent = 'Could not check right now. Please check your internet and try again.'; });
     }
     go.onclick = submit;
@@ -923,6 +955,7 @@
     });
   }
   renderAppBox();
+  renderMyBox();
 
   refreshBtn.addEventListener('click', function () { load(true); });
   setInterval(tick, 5000);                                                  // buttons switch off on their own at the deadline

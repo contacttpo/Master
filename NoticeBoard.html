@@ -539,6 +539,14 @@
       .replace(/\s+([!,.])/g, '$1').replace(/\s{2,}/g, ' ').trim();
   }
   function myResultNode(r) {
+    if (r.status === 'preview') {          // test post: the tester sees both messages
+      var wrap = el('div');
+      [['cleared', r.msg, 'Preview \u2014 a shortlisted student sees:'], ['not_cleared', r.msgNot, 'Preview \u2014 a student who did not clear sees:']].forEach(function (x) {
+        wrap.appendChild(el('div', 'updated-at', x[2]));
+        wrap.appendChild(myResultNode(Object.assign({}, r, { status: x[0], msg: x[1] })));
+      });
+      return wrap;
+    }
     var box = el('div', 'mystatus ' + (r.status === 'cleared' ? 'cleared' : 'not'));
     var nm = lsStr(LS_FNAME) || lsStr(LS_NAME) || '';
     var enr = lsStr(LS_ENROLL);

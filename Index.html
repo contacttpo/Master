@@ -3752,14 +3752,50 @@
                 <input type="text" x-model="noticeResults.message" maxlength="300" placeholder="e.g. Shortlisted students report to Lab 2 at 10 AM on Monday"
                   class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
               </div>
-              <label class="mt-3 flex items-center gap-2 text-xs text-slate-500 cursor-pointer">
+              <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="text-xs font-medium text-slate-500">Message to students who <b>cleared</b> this round <span class="font-normal text-slate-400">(optional)</span></label>
+                  <textarea x-model="noticeResults.clearedMessage" maxlength="250" rows="2" placeholder="Leave empty for: Congratulations! You are shortlisted for the next round."
+                    class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+                </div>
+                <div>
+                  <label class="text-xs font-medium text-slate-500">Message to students who did <b>not</b> clear it <span class="font-normal text-slate-400">(optional)</span></label>
+                  <textarea x-model="noticeResults.notClearedMessage" maxlength="250" rows="2" placeholder="Leave empty for: You have not been shortlisted in this round. Thank you for taking part."
+                    class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+                </div>
+                <p class="sm:col-span-2 text-xs text-slate-400 -mt-1">You can use {name}, {company} and {round} in either message — they are replaced for each student.</p>
+              </div>
+              <label class="mt-3 flex items-center gap-2 text-xs text-slate-500 cursor-pointer" x-show="!noticeResults.testMode">
                 <input type="checkbox" x-model="noticeNotify" class="rounded border-slate-300 text-indigo-600">
                 <span>Also send a phone notification to students</span>
               </label>
+              <!-- TEST MODE: try the result out on the real Notice Board without any student seeing it -->
+              <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                <label class="flex items-center gap-2 text-sm font-medium text-amber-800 cursor-pointer">
+                  <input type="checkbox" x-model="noticeResults.testMode" class="rounded border-amber-300 text-amber-600">
+                  <span>Test first — show it ONLY to my test enrollment number(s)</span>
+                </label>
+                <div x-show="noticeResults.testMode" x-cloak class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="text-xs font-medium text-amber-800">Test enrollment number(s)</label>
+                    <input type="text" x-model="noticeResults.testEnrollments" placeholder="e.g. your own number — separate several with commas"
+                      class="w-full mt-1 border border-amber-300 rounded-lg px-3 py-2 text-sm bg-white">
+                  </div>
+                  <div>
+                    <label class="text-xs font-medium text-amber-800">Show the tester as</label>
+                    <select x-model="noticeResults.testStatus" class="w-full mt-1 border border-amber-300 rounded-lg px-3 py-2 text-sm bg-white">
+                      <option value="cleared">A student who cleared the round</option>
+                      <option value="not_cleared">A student who did not clear it</option>
+                    </select>
+                  </div>
+                  <p class="sm:col-span-2 text-xs text-amber-700">No other student can see a test post, and only the test phones get a notification. The test number must be in Student Master Data (add yourself with + Add Student, using your own mobile), then open the Notice Board and sign in with it. When happy, untick this box and press Publish — that replaces the test post for everyone.</p>
+                </div>
+              </div>
               <div class="mt-3 flex items-center gap-3 flex-wrap">
                 <button type="button" @click="publishNoticeResult()" :disabled="noticeResults.publishing || !noticeResults.round"
-                  class="bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-700 hover:to-indigo-600 text-white text-sm font-medium px-6 py-2 rounded-lg transition disabled:opacity-50">
-                  <span x-text="noticeResults.publishing ? 'Publishing...' : 'Publish'"></span>
+                  :class="noticeResults.testMode ? 'bg-amber-500 hover:bg-amber-600' : 'bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-700 hover:to-indigo-600'"
+                  class="text-white text-sm font-medium px-6 py-2 rounded-lg transition disabled:opacity-50">
+                  <span x-text="noticeResults.publishing ? 'Publishing...' : (noticeResults.testMode ? 'Publish TEST (only to testers)' : 'Publish')"></span>
                 </button>
                 <button type="button" x-show="noticeResultFor(noticeResults.round)" x-cloak @click="removeNoticeResult(noticeResultFor(noticeResults.round))" :disabled="noticeResults.publishing"
                   class="text-sm font-medium px-4 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 bg-white disabled:opacity-50">
@@ -3778,7 +3814,7 @@
                 <template x-for="p in noticeResults.posts" :key="p.id">
                   <div class="flex items-center justify-between gap-3 border border-slate-200 rounded-lg px-3 py-2 mb-2 text-sm">
                     <div class="min-w-0">
-                      <p class="font-medium break-words"><span x-text="p.round"></span> · <span x-text="noticeShowLabel(p.show)"></span></p>
+                      <p class="font-medium break-words"><span x-text="p.round"></span> · <span x-text="noticeShowLabel(p.show)"></span> <span x-show="p.testStatus" x-cloak class="ml-1 text-[10px] font-semibold bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded">TEST — testers only</span></p>
                       <p class="text-xs text-slate-400"><span x-text="p.count"></span> students · updated <span x-text="noticeWhen(p.updatedAt)"></span></p>
                     </div>
                     <div class="flex items-center gap-2 flex-shrink-0">
@@ -6956,10 +6992,10 @@ function app() {
     noticeNotify: true,   // also send a phone notification when posting to the Notice Board
     noticePreviewOpen: true,
     backup: { text: '', state: '' },
-    ticker: { hidden: [], items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0, speed: 60, dur: 30 },   // speed = pixels per second
+    ticker: { hidden: [], items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0, speed: 100, dur: 30 },   // speed = pixels per second
     noticeConfirm: { open: false, what: '', run: null },
     noticeUsage: { loaded: false, loading: false, devices: 0, installed: 0, notificationsOn: 0, active7: 0, since: 0, phonesRegistered: 0, platforms: {} },
-    noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', status: '', statusOk: true },
+    noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true },
     companyLogo: { name: '', data: '', exact: false, uploading: false },
     ptl: { loading: false, saving: false, saved: false, link: '', testWhen: '', message: '', opensAtLocal: '', closesAtLocal: '', isActive: true, state: '', stats: null },
     // Three ad-hoc "Custom Question" slots on top of the fixed field
@@ -12075,7 +12111,7 @@ function app() {
     syncCompanyLogo(name) {
       if (this._logoFor === name) return;
       this._logoFor = name;
-      this.noticeResults = { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', status: '', statusOk: true };
+      this.noticeResults = { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true };
       setTimeout(() => this.loadCompanyLogo(name), 0);
     },
     loadCompanyLogo(name) {
@@ -12292,6 +12328,11 @@ function app() {
     publishNoticeResult(notifyOverride) {
       const nr = this.noticeResults;
       if (!nr.round) { this.showToast('Choose a round first', 'error'); return; }
+      if (nr.testMode && !String(nr.testEnrollments || '').trim()) { this.showToast('Type at least one test enrollment number', 'error'); return; }
+      if (nr.testMode && (notifyOverride === undefined || notifyOverride === null || typeof notifyOverride === 'object')) {
+        this._doPublishNoticeResult(true);       // test: nobody but the testers is told or can see it
+        return;
+      }
       if (notifyOverride === undefined || notifyOverride === null || typeof notifyOverride === 'object') {
         // from the Publish button: confirm before buzzing every phone
         this.askNoticeNotify('Publishing the \u201c' + nr.round + '\u201d result for ' + this.detail.company.Company_Name + ' will put the list on the Notice Board and can send a phone notification.',
@@ -12309,10 +12350,12 @@ function app() {
         .withSuccessHandler(res => {
           nr.publishing = false;
           if (res && res.success) {
-            nr.status = 'Published — ' + res.count + ' student' + (res.count === 1 ? '' : 's') + ' are now on the Notice Board.';
+            nr.status = res.test
+              ? 'TEST published — only ' + nr.testEnrollments + ' can see it. Open the Notice Board and sign in with that number to check it. Students cannot see it.'
+              : 'Published — ' + res.count + ' student' + (res.count === 1 ? '' : 's') + ' are now on the Notice Board.';
             nr.statusOk = true;
             this.showToast('Published to the Notice Board', 'success');
-            nr.message = '';
+            nr.message = ''; nr.clearedMessage = ''; nr.notClearedMessage = '';
             this.loadNoticeResults();
           } else {
             nr.status = (res && res.message) || 'Could not publish the result.';
@@ -12326,12 +12369,17 @@ function app() {
           nr.statusOk = false;
           this.showToast(nr.status, 'error');
         })
-        .publishRoundResultToNotice(this.adminToken, company, nr.round, nr.show, nr.message, notify);
+        .publishRoundResultToNotice(this.adminToken, company, nr.round, nr.show, nr.message, notify, nr.clearedMessage || '', nr.notClearedMessage || '', nr.testMode ? (nr.testEnrollments || '') : '', nr.testStatus || 'cleared');
     },
     republishNoticeResult(p) {
       this.noticeResults.round = p.round;
       this.noticeResults.show = p.show;
       this.noticeResults.message = p.message || '';
+      this.noticeResults.clearedMessage = p.clearedMessage || '';
+      this.noticeResults.notClearedMessage = p.notClearedMessage || '';
+      this.noticeResults.testMode = !!p.testStatus;
+      this.noticeResults.testEnrollments = p.testEnrollments || '';
+      this.noticeResults.testStatus = p.testStatus || 'cleared';
       this.publishNoticeResult(false);      // refreshing a list should not buzz every phone again
     },
     noticeResultFor(round) {

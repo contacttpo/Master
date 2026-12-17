@@ -573,6 +573,8 @@
     renderResults();
   }
 
+  function signedIn() { return !!(lsStr(LS_ENROLL) && lsStr(LS_TOKEN)); }
+
   // ---------- the student's own result, shown inside the drive's card ----------
   function resultGroups() {
     var by = {};

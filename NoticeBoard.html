@@ -550,13 +550,13 @@
     var box = el('div', 'mystatus ' + (r.status === 'cleared' ? 'cleared' : 'not'));
     var nm = lsStr(LS_FNAME) || lsStr(LS_NAME) || '';
     var enr = lsStr(LS_ENROLL);
-    var dear = el('div', 'dear', 'Dear ' + (nm ? nm + ' ' : '') + '(' + enr + '),');
+    var dear = el('div', 'dear', 'Dear ' + (nm || 'Student') + ' (' + enr + '),');
     dear.style.fontWeight = '700'; dear.style.marginBottom = '4px';
     box.appendChild(dear);
     box.appendChild(el('div', '', myResultBody(r)));
     return box;
   }
-  function myResultText(r) { return 'Dear ' + (lsStr(LS_FNAME) || lsStr(LS_NAME)) + ' (' + lsStr(LS_ENROLL) + '), ' + myResultBody(r); }
+  function myResultText(r) { return 'Dear ' + (lsStr(LS_FNAME) || lsStr(LS_NAME) || 'Student') + ' (' + lsStr(LS_ENROLL) + '), ' + myResultBody(r); }
 
   // ---------- page ----------
   function render() {

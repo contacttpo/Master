@@ -131,6 +131,9 @@
   .appbox p { margin: 0 0 10px; font-size: .84rem; color: var(--muted); }
   .appbox .btn { margin-top: 0; }
   .appbox .line { font-size: .85rem; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .mystatus { margin: 10px 0 2px; padding: 10px 12px; border-radius: 10px; font-size: .9rem; font-weight: 600; line-height: 1.35; }
+  .mystatus.cleared { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+  .mystatus.not { background: #f8fafc; color: #475569; border: 1px solid var(--line); font-weight: 500; }
   .mybox { background: var(--card); border: 1px solid var(--line); border-left: 4px solid #047857; border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; font-size: .84rem; }
   .mybox p { margin: 0 0 8px; color: var(--muted); }
   .mybox .btn { margin-top: 0; }
@@ -327,10 +330,44 @@
     var cards = boardEl.querySelectorAll('.card');
     for (var i = 0; i < cards.length; i++) { if (cards[i]._drive) updateCard(cards[i]); }
   }
+  // The saved sign-in is no longer accepted (or was made before mobile digits were required): ask again.
+  function dropAuth() {
+    lsDel(LS_ENROLL); lsDel(LS_TOKEN); lsDel(LS_MY);
+    results = []; myReg = {}; myState = ''; myList = [];
+    lsSet(LS_DATA, { drives: drives, results: results, boardUpdatedAt: boardUpdatedAt });
+    applyMyStatus(); render(); renderMyBox();
+  }
+
+  // Result posts are private: the server returns only the ones for rounds this student took part in.
+  function refreshMyResults() {
+    var enroll = lsStr(LS_ENROLL), token = lsStr(LS_TOKEN);
+    if (!enroll || !token) {
+      if (results.length) { results = []; lsSet(LS_DATA, { drives: drives, results: results, boardUpdatedAt: boardUpdatedAt }); render(); }
+      return;
+    }
+    google.script.run
+      .withSuccessHandler(function (r) {
+        if (r && r.authFailed) { dropAuth(); return; }
+        if (!r || !r.success) return;
+        var next = r.results || [];
+        var sigOf = function (a) { return a.map(function (x) { return [x.id, x.updatedAt, x.count, x.status, x.msg].join(':'); }).join('|'); };
+        var changed = sigOf(next) !== sigOf(results);
+        results = next;
+        if (changed) {
+          lsSet(LS_DATA, { drives: drives, results: results, boardUpdatedAt: boardUpdatedAt });
+          render();
+          fetchLogos();
+        }
+      })
+      .withFailureHandler(function () {})
+      .getNoticeMyResults(enroll, token);
+  }
+
   function refreshMyStatus() {
-    var enroll = lsStr(LS_ENROLL);
-    if (!enroll) return;
-    gs('getNoticeMyStatus', enroll).then(function (r) {
+    var enroll = lsStr(LS_ENROLL), token = lsStr(LS_TOKEN);
+    if (!enroll || !token) return;
+    gs('getNoticeMyStatus', enroll, token).then(function (r) {
+      if (r && r.authFailed) { dropAuth(); return; }
       if (!r || !r.success) { myState = 'fail'; renderMyBox(); return; }
       var m = {}, list = r.registered || [];
       list.forEach(function (n) { m[normCo(n)] = true; });
@@ -428,6 +465,25 @@
   // ---------- result cards ----------
   function showLabel(show) { return show === 'selected' ? 'Selected' : (show === 'both' ? 'Shortlisted & Selected' : 'Shortlisted'); }
 
+  // What this student is told about their own result. The T&P Cell can write their own text for each
+  // round (it replaces these); {name}, {company} and {round} are filled in for each student.
+  function myResultText(r) {
+    var cleared = r.status === 'cleared';
+    var txt = r.msg;
+    if (!txt) {
+      if (cleared) {
+        txt = r.show === 'selected' ? '\ud83c\udf89 Congratulations {name}! You are selected.'
+          : (r.show === 'both' ? '\ud83c\udf89 Congratulations {name}! You are on the shortlisted / selected list for this round.'
+          : '\ud83c\udf89 Congratulations {name}! You are shortlisted for the next round.');
+      } else {
+        txt = r.show === 'selected' ? 'You have not been selected this time. Thank you for taking part \u2014 more drives are coming, keep going.'
+          : 'You have not been shortlisted in this round. Thank you for taking part \u2014 more drives are coming, keep going.';
+      }
+    }
+    var nm = lsStr(LS_NAME) || '';
+    return txt.replace(/\{name\}/gi, nm).replace(/\{company\}/gi, r.company).replace(/\{round\}/gi, r.round).replace(/\s+([!,.])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+  }
+
   function resultCard(r) {
     var card = el('div', 'card');
     var top = el('div', 'card-top');
@@ -443,7 +499,9 @@
     var chips = el('div', 'chips');
     chips.appendChild(el('span', 'chip ' + (r.show === 'selected' ? 'res-sel' : 'res-sl'), showLabel(r.show)));
     chips.appendChild(el('span', 'chip', r.count + (r.count === 1 ? ' student' : ' students')));
+    if (r.test) chips.appendChild(el('span', 'chip', 'TEST PREVIEW \u2014 only you can see this'));
     body.appendChild(chips);
+    if (r.status) body.appendChild(el('div', 'mystatus ' + (r.status === 'cleared' ? 'cleared' : 'not'), myResultText(r)));
     if (r.message) body.appendChild(el('div', 'rmsg', r.message));
     body.appendChild(el('div', 'updated-at', 'Posted ' + formatShort(r.updatedAt)));
 
@@ -471,11 +529,12 @@
     google.script.run
       .withSuccessHandler(function (res) {
         c.loading = false;
+        if (res && res.authFailed) { dropAuth(); return; }
         if (res && res.success) { c.students = res.students || []; c.stamp = r.updatedAt; } else { c.error = (res && res.message) || 'Could not load the list.'; }
         paintList(r);
       })
       .withFailureHandler(function () { c.loading = false; c.error = 'Could not load the list. Please try again.'; paintList(r); })
-      .getNoticeResultList(r.id);
+      .getNoticeResultList(r.id, lsStr(LS_ENROLL), lsStr(LS_TOKEN));
   }
 
   function listPanel(r) {
@@ -598,7 +657,7 @@
         done = true; clearTimeout(guard); refreshBtn.disabled = false;
         if (!res || !res.success) { showError((res && res.message) || 'Could not load the notice board.'); return; }
         clockOffset = (res.serverNow || Date.now()) - Date.now();
-        drives = res.drives || []; results = res.results || [];
+        drives = res.drives || [];
         boardUpdatedAt = res.boardUpdatedAt || 0;
         var sig = signatureMap(), changed = [];
         if (loadedOnce) Object.keys(sig).forEach(function (k) { if (prevSig[k] !== sig[k]) changed.push(k); });
@@ -617,6 +676,7 @@
         lsSet(LS_DATA, { drives: drives, results: results, boardUpdatedAt: boardUpdatedAt });
         fetchLogos();
         refreshMyStatus();
+        refreshMyResults();
         updatedEl.textContent = 'Page refreshed ' + new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' }) + ' \u00b7 checks for updates every minute';
         boardUpdatedEl.textContent = boardUpdatedAt ? 'Notice board last updated by the T&P Cell: ' + formatWhen(boardUpdatedAt) : '';
       })
@@ -632,7 +692,7 @@
   // =====================================================================
   //  Install on the phone + notifications
   // =====================================================================
-  var LS_ENROLL = 'nb_enroll', LS_NAME = 'nb_name', LS_REG = 'nb_reg_t';
+  var LS_ENROLL = 'nb_enroll', LS_NAME = 'nb_name', LS_REG = 'nb_reg_t', LS_TOKEN = 'nb_token';
   var appBox = document.getElementById('appBox');
   var modal = document.getElementById('instModal');
   var modalBody = document.getElementById('instBody');
@@ -755,11 +815,11 @@
   var myBox = document.getElementById('myBox');
   function renderMyBox() {
     if (!myBox) return;
-    var enrolled = lsStr(LS_ENROLL);
+    var enrolled = lsStr(LS_TOKEN) ? lsStr(LS_ENROLL) : '';
     myBox.hidden = false;
     myBox.innerHTML = '';
     if (!enrolled) {
-      myBox.appendChild(el('p', '', 'Already registered for a drive? Type your enrollment number and the drives you have registered for will show \u201cYou are already registered\u201d.'));
+      myBox.appendChild(el('p', '', 'Type your enrollment number and the last 4 digits of your mobile number to see the drives you have registered for and the results meant for you. Results are shown only to the students who took that round.'));
       var chk = el('button', 'btn', '\u2713 Check my registrations'); chk.type = 'button';
       chk.onclick = function () { openModal(); showEnrollStep('status'); };
       myBox.appendChild(chk);
@@ -819,28 +879,34 @@
     modalBody.innerHTML = '';
     modalBody.appendChild(title(mode === 'notify' ? 'Turn on notifications' : (mode === 'status' ? 'Check my registrations' : 'Install the Notice Board')));
     modalBody.appendChild(el('p', '', mode === 'status'
-      ? 'Type your enrollment number and this page will mark the drives you have already registered for.'
-      : 'Please type your enrollment number to continue. It lets the T&P Cell know this phone belongs to a student.'));
+      ? 'Type your enrollment number and the last 4 digits of your mobile number. This page will then mark the drives you have registered for and show the results meant for you.'
+      : 'Please type your enrollment number and the last 4 digits of your mobile number to continue. It lets the T&P Cell know this phone belongs to a student.'));
     var input = document.createElement('input');
     input.type = 'text'; input.placeholder = 'Enrollment number'; input.autocomplete = 'off';
     input.setAttribute('autocapitalize', 'characters'); input.setAttribute('autocorrect', 'off'); input.spellcheck = false;
     input.value = lsStr(LS_ENROLL);
     modalBody.appendChild(input);
+    var mob = document.createElement('input');
+    mob.type = 'password'; mob.placeholder = 'Last 4 digits of your mobile number'; mob.autocomplete = 'off';
+    mob.setAttribute('inputmode', 'numeric'); mob.setAttribute('maxlength', '4'); mob.style.marginTop = '10px';
+    modalBody.appendChild(mob);
     var err = el('div', 'err'); modalBody.appendChild(err);
     var go = el('button', 'btn', 'Continue'); go.type = 'button'; go.style.marginTop = '12px';
     modalBody.appendChild(go);
 
     function submit() {
-      var v = input.value.trim();
+      var v = input.value.trim(), m4 = mob.value.replace(/\D/g, '');
       if (!v) { err.textContent = 'Please type your enrollment number.'; return; }
+      if (m4.length !== 4) { err.textContent = 'Please type the last 4 digits of your mobile number.'; return; }
       go.disabled = true; go.textContent = 'Checking\u2026'; err.textContent = '';
-      gs('verifyNoticeEnrollment', v).then(function (res) {
+      gs('verifyNoticeEnrollment', v, m4).then(function (res) {
         go.disabled = false; go.textContent = 'Continue';
         if (!res || !res.success) { err.textContent = (res && res.message) || 'Could not check right now. Please try again.'; return; }
         if (!res.ok) { err.textContent = res.message || 'We could not find this enrollment number.'; return; }
         if (lsStr(LS_ENROLL) && lsStr(LS_ENROLL) !== res.enrollment) { myReg = {}; lsDel(LS_MY); applyMyStatus(); }
-        lsPut(LS_ENROLL, res.enrollment); lsPut(LS_NAME, res.firstName || '');
-        refreshMyStatus();
+        lsPut(LS_ENROLL, res.enrollment); lsPut(LS_NAME, res.firstName || ''); lsPut(LS_TOKEN, res.token || '');
+        results = []; refreshMyStatus();
+        refreshMyResults();
         renderMyBox();
         if (mode === 'notify') showNotifyStep();
         else if (mode === 'status') { closeModal(); toast('Checking your registrations\u2026'); }
@@ -849,6 +915,7 @@
     }
     go.onclick = submit;
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    mob.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
     setTimeout(function () { try { input.focus(); } catch (e) {} }, 50);
   }
 

@@ -526,12 +526,11 @@
     var txt = r.msg;
     if (!txt) {
       if (cleared) {
-        txt = r.show === 'selected' ? 'Congratulations! You have been selected by {company}. Please report to the TPO Cell.'
-          : (r.show === 'both' ? 'Congratulations! You are on the shortlisted / selected list of {company}. Please report to the TPO Cell.'
-          : 'Congratulations! You are shortlisted for the next round of {company}. Please report to the TPO Cell.');
+        txt = r.show === 'selected' ? 'Congratulations! You have been selected by {company} after the {round}. Please report to the TPO Cell.'
+          : 'Congratulations! You are shortlisted after the {round} of {company}. Please report to the TPO Cell.';
       } else {
-        txt = r.show === 'selected' ? 'You have not been selected by {company} this time. Better luck next time.'
-          : 'You could not clear the round of {company}. Better luck next time.';
+        txt = r.show === 'selected' ? 'You have not been selected by {company} after the {round}. Better luck next time.'
+          : 'You could not clear the {round} of {company}. Better luck next time.';
       }
     }
     var nm = lsStr(LS_FNAME) || lsStr(LS_NAME) || '';

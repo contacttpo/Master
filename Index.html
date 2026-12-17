@@ -3755,15 +3755,15 @@
               <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label class="text-xs font-medium text-slate-500">Message to students who <b>cleared</b> this round <span class="font-normal text-slate-400">(optional)</span></label>
-                  <textarea x-model="noticeResults.clearedMessage" maxlength="250" rows="2" placeholder="Leave empty for: Congratulations! You are shortlisted for the next round."
+                  <textarea x-model="noticeResults.clearedMessage" maxlength="250" rows="2" placeholder="Leave empty for: Congratulations! You are shortlisted for the next round of {company}. Please report to the TPO Cell."
                     class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
                 </div>
                 <div>
                   <label class="text-xs font-medium text-slate-500">Message to students who did <b>not</b> clear it <span class="font-normal text-slate-400">(optional)</span></label>
-                  <textarea x-model="noticeResults.notClearedMessage" maxlength="250" rows="2" placeholder="Leave empty for: You have not been shortlisted in this round. Thank you for taking part."
+                  <textarea x-model="noticeResults.notClearedMessage" maxlength="250" rows="2" placeholder="Leave empty for: You could not clear the round of {company}. Better luck next time."
                     class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
                 </div>
-                <p class="sm:col-span-2 text-xs text-slate-400 -mt-1">You can use {name}, {company} and {round} in either message — they are replaced for each student.</p>
+                <p class="sm:col-span-2 text-xs text-slate-400 -mt-1">Each student sees “Dear name (enrollment no.),” first, then the message. You can use {company} and {round} in either message — they are replaced for each student.</p>
               </div>
               <label class="mt-3 flex items-center gap-2 text-xs text-slate-500 cursor-pointer" x-show="!noticeResults.testMode">
                 <input type="checkbox" x-model="noticeNotify" class="rounded border-slate-300 text-indigo-600">
@@ -3775,20 +3775,13 @@
                   <input type="checkbox" x-model="noticeResults.testMode" class="rounded border-amber-300 text-amber-600">
                   <span>Test first — show it ONLY to my test enrollment number(s)</span>
                 </label>
-                <div x-show="noticeResults.testMode" x-cloak class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div x-show="noticeResults.testMode" x-cloak class="mt-2 grid grid-cols-1 gap-3">
                   <div>
                     <label class="text-xs font-medium text-amber-800">Test enrollment number(s)</label>
                     <input type="text" x-model="noticeResults.testEnrollments" placeholder="e.g. your own number — separate several with commas"
                       class="w-full mt-1 border border-amber-300 rounded-lg px-3 py-2 text-sm bg-white">
                   </div>
-                  <div>
-                    <label class="text-xs font-medium text-amber-800">Show the tester as</label>
-                    <select x-model="noticeResults.testStatus" class="w-full mt-1 border border-amber-300 rounded-lg px-3 py-2 text-sm bg-white">
-                      <option value="cleared">A student who cleared the round</option>
-                      <option value="not_cleared">A student who did not clear it</option>
-                    </select>
-                  </div>
-                  <p class="sm:col-span-2 text-xs text-amber-700">No other student can see a test post, and only the test phones get a notification. The test number must be in Student Master Data (add yourself with + Add Student, using your own mobile), then open the Notice Board and sign in with it. When happy, untick this box and press Publish — that replaces the test post for everyone.</p>
+                  <p class="text-xs text-amber-700">No other student can see a test post, and only the test phones get a notification. The test number sees a preview of BOTH messages (shortlisted and not cleared); real students will see only their own. The test number must be in Student Master Data (add yourself with + Add Student, using your own mobile), then open the Notice Board and sign in with it. When happy, untick this box and press Publish — that replaces the test post for everyone.</p>
                 </div>
               </div>
               <div class="mt-3 flex items-center gap-3 flex-wrap">

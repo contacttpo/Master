@@ -134,6 +134,47 @@
   .mystatus { margin: 10px 0 2px; padding: 10px 12px; border-radius: 10px; font-size: .9rem; font-weight: 600; line-height: 1.35; }
   .mystatus.cleared { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
   .mystatus.not { background: #f8fafc; color: #475569; border: 1px solid var(--line); font-weight: 500; }
+  .tabs { display: flex; gap: 4px; background: var(--line); border-radius: 14px; padding: 4px; margin: 0 0 14px; }
+  .tabs button { flex: 1; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 700; font-size: .92rem; padding: 10px 8px; border-radius: 10px; cursor: pointer; }
+  .tabs button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.14); }
+  .tbadge { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: var(--danger); color: #fff; font-size: .7rem; line-height: 18px; text-align: center; }
+  .lockline { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--chip-bg); color: var(--chip-text); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; font-size: .84rem; }
+  .lockline button, .linkbtn2 { background: none; border: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 0; white-space: nowrap; }
+  .signin { background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--gold); border-radius: 16px; padding: 16px; margin: 0 0 14px; }
+  .signin h3 { margin: 0 0 4px; font-size: 1.05rem; }
+  .signin .sub { margin: 0 0 12px; font-size: .84rem; color: var(--muted); line-height: 1.45; }
+  .signin .si-row { display: flex; gap: 8px; }
+  .signin input { flex: 1; min-width: 0; font: inherit; font-size: .95rem; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); }
+  .signin input:first-child { flex: 1.7; }
+  .signin .err { color: var(--danger); font-size: .82rem; margin: 8px 0 0; min-height: 1.1em; }
+  .signin .btn { margin-top: 10px; border: 0; width: 100%; cursor: pointer; }
+  .mystrip { background: var(--card); border: 1px solid var(--line); border-left: 4px solid #047857; border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; font-size: .84rem; }
+  .mystrip .line { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .mystrip .acts { display: flex; gap: 14px; }
+  .mystrip .sum { margin-top: 6px; }
+  .mystrip ul { list-style: none; margin: 8px 0 0; padding: 0; }
+  .mystrip li { padding: 6px 0; border-top: 1px solid var(--line); }
+  .rc { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin: 0 0 14px; }
+  .rc-top { display: flex; align-items: center; gap: 12px; }
+  .rc-top .logo { height: 48px; min-width: 48px; max-width: 120px; padding: 4px 8px; flex: none; }
+  .rc-top .logo img { max-width: 100px; max-height: 36px; }
+  .rc-top .logo .initials { width: 36px; height: 36px; }
+  .rc-top h3 { margin: 0; font-size: 1rem; line-height: 1.25; }
+  .rc-top .sub { margin: 2px 0 0; font-size: .78rem; color: var(--muted); }
+  .rc .mystatus { margin: 12px 0 0; }
+  .steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 0; }
+  .steps .sep { color: var(--muted); font-size: .8rem; }
+  .steps button { border: 1px solid var(--line); background: var(--tint); color: var(--muted); font: inherit; font-size: .74rem; font-weight: 700; padding: 5px 11px; border-radius: 999px; cursor: pointer; }
+  .steps button.ok { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+  .steps button.sel { outline: 2px solid var(--brand); outline-offset: 1px; }
+  .plist li.me { background: #dcfce7; color: #166534; border-radius: 8px; font-weight: 700; }
+  .plist li .you { margin-left: 8px; font-size: .68rem; font-weight: 700; background: #166534; color: #fff; padding: 1px 7px; border-radius: 999px; }
+  @media (prefers-color-scheme: dark) {
+    .mystatus.cleared { background: #052e1c; color: #a7f3d0; border-color: #065f46; }
+    .mystatus.not { background: #16223a; color: #cbd5e1; }
+    .steps button.ok { background: #14532d; color: #bbf7d0; border-color: #166534; }
+    .plist li.me { background: #14532d; color: #bbf7d0; }
+  }
   .mybox { background: var(--card); border: 1px solid var(--line); border-left: 4px solid #047857; border-radius: 12px; padding: 10px 12px; margin: 0 0 14px; font-size: .84rem; }
   .mybox p { margin: 0 0 8px; color: var(--muted); }
   .mybox .btn { margin-top: 0; }
@@ -164,15 +205,25 @@
 <div class="wrap">
 
   <div id="appBox" class="appbox" hidden></div>
-  <div id="myBox" class="mybox" hidden></div>
-
-  <div class="bar">
-    <div class="count" id="count">&nbsp;</div>
-    <button class="refresh" id="refreshBtn" type="button">Refresh</button>
+  <div class="tabs" id="tabs" role="tablist">
+    <button type="button" class="on" data-tab="drives" role="tab">Drives</button>
+    <button type="button" data-tab="results" role="tab">My results<span class="tbadge" id="resBadge" hidden></span></button>
   </div>
 
-  <div id="board">
-    <div class="skeleton"></div><div class="skeleton"></div>
+  <div id="drivesTab">
+    <div id="lockLine" class="lockline" hidden></div>
+    <div class="bar">
+      <div class="count" id="count">&nbsp;</div>
+      <button class="refresh" id="refreshBtn" type="button">Refresh</button>
+    </div>
+    <div id="board">
+      <div class="skeleton"></div><div class="skeleton"></div>
+    </div>
+  </div>
+
+  <div id="resultsTab" hidden>
+    <div id="myBox"></div>
+    <div id="resBoard"></div>
   </div>
 
   <footer>
@@ -204,6 +255,10 @@
 
   var boardEl = document.getElementById('board');
   var countEl = document.getElementById('count');
+  var resBoard = document.getElementById('resBoard');
+  var drivesTabEl = document.getElementById('drivesTab'), resultsTabEl = document.getElementById('resultsTab');
+  var tabsEl = document.getElementById('tabs'), resBadge = document.getElementById('resBadge'), lockLine = document.getElementById('lockLine');
+  var tab = 'drives', selRound = {}, LS_SEEN = 'nb_res_seen';
   var updatedEl = document.getElementById('updated');
   var boardUpdatedEl = document.getElementById('boardUpdated');
   var refreshBtn = document.getElementById('refreshBtn');
@@ -283,7 +338,7 @@
     return box;
   }
   function updateLogos() {
-    var boxes = boardEl.querySelectorAll('[data-logo]');
+    var boxes = document.querySelectorAll('[data-logo]');
     for (var i = 0; i < boxes.length; i++) fillLogo(boxes[i], boxes[i].getAttribute('data-logo'));
   }
 
@@ -335,14 +390,14 @@
     lsDel(LS_ENROLL); lsDel(LS_TOKEN); lsDel(LS_MY);
     results = []; myReg = {}; myState = ''; myList = [];
     lsSet(LS_DATA, { drives: drives, results: results, boardUpdatedAt: boardUpdatedAt });
-    applyMyStatus(); render(); renderMyBox();
+    applyMyStatus(); render(); renderMyBox(); renderLockLine();
   }
 
   // Result posts are private: the server returns only the ones for rounds this student took part in.
   function refreshMyResults() {
     var enroll = lsStr(LS_ENROLL), token = lsStr(LS_TOKEN);
     if (!enroll || !token) {
-      if (results.length) { results = []; lsSet(LS_DATA, { drives: drives, results: results, boardUpdatedAt: boardUpdatedAt }); render(); }
+      if (results.length) { results = []; lsSet(LS_DATA, { drives: drives, results: results, boardUpdatedAt: boardUpdatedAt }); renderResults(); renderTabs(); }
       return;
     }
     google.script.run
@@ -355,7 +410,7 @@
         results = next;
         if (changed) {
           lsSet(LS_DATA, { drives: drives, results: results, boardUpdatedAt: boardUpdatedAt });
-          render();
+          renderResults(); renderTabs();
           fetchLogos();
         }
       })
@@ -537,11 +592,13 @@
       .getNoticeResultList(r.id, lsStr(LS_ENROLL), lsStr(LS_TOKEN));
   }
 
+  function looseKey(v) { return String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+
   function listPanel(r) {
     var wrap = el('div', 'plist'); wrap.setAttribute('data-panel', r.id);
     return wrap;
   }
-  function panelFor(id) { return boardEl.querySelector('[data-panel="' + id + '"]'); }
+  function panelFor(id) { return document.querySelector('[data-panel="' + id + '"]'); }
 
   function paintList(r) {
     var wrap = panelFor(r.id); if (!wrap) return;
@@ -572,7 +629,10 @@
       }
       rows.slice(0, MAX_ROWS).forEach(function (s, i) {
         var li = document.createElement('li');
+        var mine = looseKey(lsStr(LS_ENROLL));
+        if (mine && looseKey(s[1]) === mine) li.className = 'me';
         li.appendChild(el('span', 'n', (i + 1) + '. ' + (s[0] || '')));
+        if (li.className === 'me') li.appendChild(el('span', 'you', 'You'));
         if (s[1]) li.appendChild(el('span', 'e', s[1]));
         if (s[2]) li.appendChild(el('span', 'b', s[2]));
         listEl.appendChild(li);
@@ -595,22 +655,124 @@
     countEl.innerHTML = '';
     countEl.appendChild(document.createTextNode(open.length + (open.length === 1 ? ' drive open' : ' drives open')));
     var extra = [];
-    if (results.length) extra.push(results.length + (results.length === 1 ? ' result' : ' results'));
     if (closed.length) extra.push(closed.length + ' recently closed');
     if (extra.length) countEl.appendChild(el('span', '', '  \u00b7  ' + extra.join('  \u00b7  ')));
 
     if (!open.length) boardEl.appendChild(el('div', 'state', 'No registrations are open right now. Please check back soon.'));
     else open.forEach(function (d) { boardEl.appendChild(driveCard(d)); });
 
-    if (results.length) {
-      boardEl.appendChild(el('h2', 'section', 'Latest results'));
-      results.forEach(function (r) { boardEl.appendChild(resultCard(r)); });
-    }
     if (closed.length) {
       boardEl.appendChild(el('h2', 'section', 'Recently closed'));
       closed.forEach(function (d) { boardEl.appendChild(driveCard(d)); });
     }
-    results.forEach(function (r) { if (expanded[r.id]) loadList(r); });   // re-open lists the student had open
+    renderLockLine();
+    renderResults();
+    renderTabs();
+  }
+
+  // ---------- tabs: Drives | My results ----------
+  function signedIn() { return !!(lsStr(LS_ENROLL) && lsStr(LS_TOKEN)); }
+
+  function setTab(t) {
+    tab = t === 'results' ? 'results' : 'drives';
+    drivesTabEl.hidden = tab !== 'drives';
+    resultsTabEl.hidden = tab !== 'results';
+    var bs = tabsEl.querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) bs[i].className = bs[i].getAttribute('data-tab') === tab ? 'on' : '';
+    try { history.replaceState(null, '', tab === 'results' ? '#results' : location.pathname + location.search); } catch (e) {}
+    if (tab === 'results') {
+      var newest = 0; results.forEach(function (r) { if (r.updatedAt > newest) newest = r.updatedAt; });
+      lsPut(LS_SEEN, String(Math.max(newest, Number(lsStr(LS_SEEN) || 0))));
+      renderMyBox();
+      if (signedIn()) { refreshMyResults(); refreshMyStatus(); }
+    }
+    renderTabs();
+  }
+  tabsEl.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-tab]') : null;
+    if (b) setTab(b.getAttribute('data-tab'));
+  });
+
+  function renderTabs() {
+    var seen = Number(lsStr(LS_SEEN) || 0), n = 0;
+    results.forEach(function (r) { if (r.updatedAt > seen) n++; });
+    if (tab !== 'results' && n > 0) { resBadge.textContent = String(n); resBadge.hidden = false; }
+    else resBadge.hidden = true;
+  }
+
+  function renderLockLine() {
+    lockLine.innerHTML = '';
+    if (signedIn()) { lockLine.hidden = true; return; }
+    lockLine.hidden = false;
+    lockLine.appendChild(el('span', '', '\ud83d\udd12 Results are private. Sign in once to see yours.'));
+    var b = el('button', '', 'Sign in'); b.type = 'button';
+    b.onclick = function () { setTab('results'); };
+    lockLine.appendChild(b);
+  }
+
+  // ---------- My results: one card per company, with the rounds the student took part in ----------
+  function groupResults() {
+    var by = {};
+    results.forEach(function (r) { var k = normCo(r.company); (by[k] = by[k] || []).push(r); });
+    return Object.keys(by).map(function (k) {
+      var arr = by[k].slice().sort(function (a, b) { return (a.postedAt || a.updatedAt) - (b.postedAt || b.updatedAt); });
+      return { key: k, company: arr[0].company, rounds: arr, latest: arr[arr.length - 1] };
+    }).sort(function (a, b) { return b.latest.updatedAt - a.latest.updatedAt; });
+  }
+
+  function companyResultCard(g) {
+    var cur = g.rounds.filter(function (r) { return r.id === selRound[g.key]; })[0] || g.latest;
+    var card = el('div', 'rc');
+    var top = el('div', 'rc-top');
+    top.appendChild(logoNode(g.company));
+    var hd = el('div');
+    var h = el('h3', '', g.company);
+    if (nowMs() - g.latest.updatedAt < 24 * 3600000) { h.appendChild(document.createTextNode(' ')); h.appendChild(el('span', 'badge-new', 'NEW')); }
+    hd.appendChild(h);
+    hd.appendChild(el('p', 'sub', cur.round + '  \u00b7  ' + formatShort(cur.updatedAt)));
+    top.appendChild(hd);
+    card.appendChild(top);
+
+    if (cur.status) card.appendChild(el('div', 'mystatus ' + (cur.status === 'cleared' ? 'cleared' : 'not'), myResultText(cur)));
+    if (cur.test) card.appendChild(el('div', 'updated-at', 'TEST PREVIEW \u2014 only you can see this'));
+    if (cur.message) card.appendChild(el('div', 'rmsg', cur.message));
+
+    if (g.rounds.length > 1) {
+      var steps = el('div', 'steps');
+      g.rounds.forEach(function (r, i) {
+        if (i) steps.appendChild(el('span', 'sep', '\u203a'));
+        var b = el('button', (r.status === 'cleared' ? 'ok' : '') + (r.id === cur.id ? ' sel' : ''), (r.status === 'cleared' ? '\u2713 ' : '\u2013 ') + r.round);
+        b.type = 'button';
+        b.onclick = function () { selRound[g.key] = r.id; renderResults(); };
+        steps.appendChild(b);
+      });
+      card.appendChild(steps);
+    }
+
+    var btn = el('button', 'btn ghost', expanded[cur.id] ? 'Hide full list' : 'See full list (' + cur.count + ')');
+    btn.type = 'button';
+    var holder = el('div');
+    btn.onclick = function () {
+      expanded[cur.id] = !expanded[cur.id];
+      btn.textContent = expanded[cur.id] ? 'Hide full list' : 'See full list (' + cur.count + ')';
+      holder.innerHTML = '';
+      if (expanded[cur.id]) { holder.appendChild(listPanel(cur)); loadList(cur); }
+    };
+    card.appendChild(btn); card.appendChild(holder);
+    if (expanded[cur.id]) { holder.appendChild(listPanel(cur)); setTimeout(function () { loadList(cur); }, 0); }
+    return card;
+  }
+
+  function renderResults() {
+    resBoard.innerHTML = '';
+    if (!signedIn()) return;
+    var groups = groupResults();
+    if (!groups.length) {
+      resBoard.appendChild(el('div', 'state', 'No results for you yet. When a round you took part in is published, it will appear here.'));
+      return;
+    }
+    groups.forEach(function (g) { resBoard.appendChild(companyResultCard(g)); });
+    fetchLogos();
   }
 
   function tick() {
@@ -813,58 +975,79 @@
 
   // ---------- "your registrations" strip: works for every student, whether or not the app is installed ----------
   var myBox = document.getElementById('myBox');
+  function signOut() { lsDel(LS_NAME); dropAuth(); }
+
+  function signInForm() {
+    var box = el('div', 'signin');
+    box.appendChild(el('h3', '', 'See your results'));
+    box.appendChild(el('p', 'sub', 'Results are private \u2014 only students who took a round can see it. Sign in once and this phone stays signed in.'));
+    var row = el('div', 'si-row');
+    var enr = document.createElement('input');
+    enr.type = 'text'; enr.placeholder = 'Enrollment no.'; enr.autocomplete = 'off'; enr.setAttribute('autocapitalize', 'characters');
+    var mob = document.createElement('input');
+    mob.type = 'password'; mob.placeholder = 'Mobile last 4'; mob.autocomplete = 'off';
+    mob.setAttribute('inputmode', 'numeric'); mob.setAttribute('maxlength', '4');
+    row.appendChild(enr); row.appendChild(mob); box.appendChild(row);
+    var err = el('div', 'err'); box.appendChild(err);
+    var go = el('button', 'btn', 'Show my results'); go.type = 'button'; box.appendChild(go);
+    function submit() {
+      var v = enr.value.trim(), m4 = mob.value.replace(/\D/g, '');
+      if (!v) { err.textContent = 'Please type your enrollment number.'; return; }
+      if (m4.length !== 4) { err.textContent = 'Please type the last 4 digits of your mobile number.'; return; }
+      go.disabled = true; go.textContent = 'Checking\u2026'; err.textContent = '';
+      gs('verifyNoticeEnrollment', v, m4).then(function (res) {
+        go.disabled = false; go.textContent = 'Show my results';
+        if (!res || !res.success) { err.textContent = (res && res.message) || 'Could not check just now. Please try again.'; return; }
+        if (!res.ok) { err.textContent = res.message || 'These details do not match.'; return; }
+        lsPut(LS_ENROLL, res.enrollment); lsPut(LS_NAME, res.firstName || ''); lsPut(LS_TOKEN, res.token || '');
+        results = []; myState = ''; selRound = {};
+        renderMyBox(); renderLockLine(); renderResults();
+        refreshMyStatus(); refreshMyResults();
+      }).catch(function () { go.disabled = false; go.textContent = 'Show my results'; err.textContent = 'Could not check just now. Please try again.'; });
+    }
+    go.onclick = submit;
+    enr.addEventListener('keydown', function (e) { if (e.key === 'Enter') mob.focus(); });
+    mob.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    return box;
+  }
+
   function renderMyBox() {
     if (!myBox) return;
-    var enrolled = lsStr(LS_TOKEN) ? lsStr(LS_ENROLL) : '';
-    myBox.hidden = false;
     myBox.innerHTML = '';
-    if (!enrolled) {
-      myBox.appendChild(el('p', '', 'Type your enrollment number and the last 4 digits of your mobile number to see the drives you have registered for and the results meant for you. Results are shown only to the students who took that round.'));
-      var chk = el('button', 'btn', '\u2713 Check my registrations'); chk.type = 'button';
-      chk.onclick = function () { openModal(); showEnrollStep('status'); };
-      myBox.appendChild(chk);
-      return;
-    }
+    if (!signedIn()) { myBox.appendChild(signInForm()); return; }
+    var enrolled = lsStr(LS_ENROLL), nm = lsStr(LS_NAME);
+    var strip = el('div', 'mystrip');
     var ln = el('div', 'line');
-    var info = '\u2713 Registrations shown for ' + maskEnroll(enrolled);
-    if (myState === 'fail') info += ' \u00b7 could not check just now';
-    ln.appendChild(el('span', '', info));
-    var acts = el('div', 'acts'); acts.style.display = 'flex'; acts.style.gap = '12px';
-    var rc = el('button', 'linkbtn', 'Re-check'); rc.type = 'button';
-    rc.onclick = function () { myState = ''; renderMyBox(); refreshMyStatus(); };
-    acts.appendChild(rc);
-    var ch = el('button', 'linkbtn', 'Change'); ch.type = 'button';
-    ch.onclick = function () { openModal(); showEnrollStep('status'); };
-    acts.appendChild(ch);
-    ln.appendChild(acts);
-    myBox.appendChild(ln);
+    ln.appendChild(el('span', '', '\u2713 Signed in' + (nm ? ' as ' + nm : '') + ' (' + maskEnroll(enrolled) + ')' + (myState === 'fail' ? '  \u00b7  could not check just now' : '')));
+    var acts = el('div', 'acts');
+    var rc = el('button', 'linkbtn2', 'Refresh'); rc.type = 'button';
+    rc.onclick = function () { myState = ''; renderMyBox(); refreshMyStatus(); refreshMyResults(); };
+    var so = el('button', 'linkbtn2', 'Sign out'); so.type = 'button';
+    so.onclick = signOut;
+    acts.appendChild(rc); acts.appendChild(so); ln.appendChild(acts);
+    strip.appendChild(ln);
 
-    // "Registered for 2 of the last 3 drives" — tap it to see the company names.
+    // "Registered for 2 of the last 3 drives" - tap it to see the company names.
     if (myState === 'ok') {
-      var sum = el('div', 'line'); sum.style.marginTop = '6px';
-      var lastN = myChecked || myCount;
-      var drivesWord = lastN === 1 ? 'drive' : 'drives';
+      var sum = el('div', 'sum');
+      var lastN = myChecked || myCount, drivesWord = lastN === 1 ? 'drive' : 'drives';
       if (myCount > 0) {
-        var lbl = el('span', '', 'Registered for ');
-        var tg = el('button', 'linkbtn', myCount + ' of the last ' + lastN + ' ' + drivesWord + (myOpen ? ' \u25b4' : ' \u25be'));
-        tg.type = 'button'; tg.style.fontWeight = '700';
+        sum.appendChild(document.createTextNode('Registered for '));
+        var tg = el('button', 'linkbtn2', myCount + ' of the last ' + lastN + ' ' + drivesWord + (myOpen ? ' \u25b4' : ' \u25be'));
+        tg.type = 'button';
         tg.onclick = function () { myOpen = !myOpen; renderMyBox(); };
-        lbl.appendChild(tg); sum.appendChild(lbl);
+        sum.appendChild(tg);
       } else {
-        sum.appendChild(el('span', '', 'Not registered for any of the last ' + lastN + ' ' + drivesWord));
+        sum.appendChild(document.createTextNode('Not registered for any of the last ' + lastN + ' ' + drivesWord));
       }
-      myBox.appendChild(sum);
+      strip.appendChild(sum);
       if (myOpen && myCount > 0) {
         var ul = document.createElement('ul');
-        ul.style.cssText = 'margin:8px 0 0;padding:0;list-style:none;font-size:.84rem;';
-        myList.forEach(function (n) {
-          var li = el('li', '', '\u2713 ' + n);
-          li.style.cssText = 'padding:5px 0;border-top:1px solid var(--line);';
-          ul.appendChild(li);
-        });
-        myBox.appendChild(ul);
+        myList.forEach(function (n2) { ul.appendChild(el('li', '', '\u2713 ' + n2)); });
+        strip.appendChild(ul);
       }
     }
+    myBox.appendChild(strip);
   }
 
   // ---------- the pop-up ----------
@@ -1060,6 +1243,8 @@
   }
   renderAppBox();
   renderMyBox();
+  renderLockLine();
+  if (location.hash === '#results') setTab('results');
 
   refreshBtn.addEventListener('click', function () { load(true); });
   setInterval(tick, 5000);                                                  // buttons switch off on their own at the deadline

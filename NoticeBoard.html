@@ -508,7 +508,7 @@
         if (r && r.authFailed) { dropAuth(); return; }
         if (!r || !r.success) return;
         var next = r.results || [];
-        var sigOf = function (a) { return a.map(function (x) { return [x.id, x.updatedAt, x.count, x.status, x.msg, x.linkUrl].join(':'); }).join('|'); };
+        var sigOf = function (a) { return a.map(function (x) { return [x.id, x.updatedAt, x.count, x.status, x.msg, x.linkUrl, x.linkOpensAt].join(':'); }).join('|'); };
         var changed = sigOf(next) !== sigOf(results);
         if (r.studentName && r.studentName !== lsStr(LS_FNAME)) { lsPut(LS_FNAME, r.studentName); changed = true; }
         results = next;
@@ -647,6 +647,7 @@
     return txt.replace(/\{name\}/gi, nm).replace(/\{enrollment\}/gi, lsStr(LS_ENROLL)).replace(/\{company\}/gi, r.company).replace(/\{round\}/gi, r.round)
       .replace(/\s+([!,.])/g, '$1').replace(/\s{2,}/g, ' ').trim();
   }
+  var openTimer = null;
   function myResultNode(r) {
     if (r.status === 'preview') {          // test post: the tester sees both messages
       var wrap = el('div');
@@ -666,8 +667,22 @@
     if (r.status === 'registered' && r.linkUrl) {      // test link: only registered students ever receive it
       var a = el('a', 'btn', r.linkLabel || 'Open Test');
       a.href = r.linkUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      a.style.marginTop = '10px'; a.style.display = 'inline-block';
+      a.style.marginTop = '10px'; a.style.display = 'block';
       box.appendChild(a);
+    } else if (r.status === 'registered' && r.linkOpensAt > 0) {   // locked until the opening time; the link itself is not on the phone yet
+      var wait = r.linkOpensAt - nowMs();
+      var lb = el('button', 'btn', '');
+      lb.type = 'button'; lb.style.marginTop = '10px'; lb.style.width = '100%';
+      if (wait > 0) {
+        lb.disabled = true; lb.style.opacity = '.55'; lb.style.cursor = 'not-allowed'; lb.style.filter = 'grayscale(.6)';
+        lb.textContent = '\ud83d\udd12 Test link opens at ' + new Date(r.linkOpensAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
+        if (openTimer) clearTimeout(openTimer);
+        openTimer = setTimeout(function () { refreshMyResults(); setTimeout(refreshMyResults, 6000); }, Math.min(wait + 1500, 2147000000));
+      } else {
+        lb.textContent = 'Test is open \u2014 tap to load the link';
+        lb.onclick = function () { refreshMyResults(); };
+      }
+      box.appendChild(lb);
     }
     return box;
   }
@@ -790,7 +805,7 @@
     var g = resultGroups()[normCo(card._drive.name)];
     if (!g) return;
     slot.appendChild(resultBlock(g, function () { fillResultSlot(card); }));
-    if (badges && nowMs() - g.latest.updatedAt < 24 * 3600000) { var rb = el('span', 'badge-new', 'RESULT OUT'); rb.setAttribute('data-resbadge', '1'); badges.appendChild(rb); }
+    if (badges && nowMs() - g.latest.updatedAt < 24 * 3600000) { var rb = el('span', 'badge-new', g.latest.status === 'registered' ? String(g.latest.round || 'NOTICE').toUpperCase().slice(0, 22) : 'RESULT OUT'); rb.setAttribute('data-resbadge', '1'); badges.appendChild(rb); }
   }
 
   // Results of a company that has no card on the board any more (its drive is older than the cards shown) still get shown, below the drives.

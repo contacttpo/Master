@@ -55,6 +55,13 @@
 
   .card { display: block; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--gold); border-radius: 16px;
     padding: 14px 16px 16px; margin-bottom: 14px; box-shadow: 0 6px 18px -10px rgba(22,35,63,.35); }
+  .notice { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--navy, #16233f); border-radius: 14px;
+    padding: 12px 14px 12px; margin-bottom: 12px; box-shadow: 0 6px 18px -12px rgba(22,35,63,.35); }
+  .notice.pinned { border-left-color: var(--gold); }
+  .notice-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .notice-h h3 { margin: 0; font-size: 1.02rem; font-weight: 800; color: var(--text); word-break: break-word; }
+  .notice-msg { margin: 6px 0 0; font-size: .92rem; color: var(--text); white-space: pre-line; word-break: break-word; line-height: 1.4; }
+  .notice .btn { margin-top: 10px; }
   .card.closed { border-top-color: var(--disabled-text); }
   .card.closed .card-top, .card.closed .body > :not(.res):not([data-res]) { opacity: .72; }
   .res { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
@@ -210,6 +217,7 @@
 
   <div id="appBox" class="appbox" hidden></div>
   <div id="myBox"></div>
+  <div id="noticesBox"></div>
 
   <div id="drivesTab">
     <div class="bar">
@@ -239,7 +247,7 @@
 
 <script>
 (function () {
-  var drives = [], results = [], logos = {};
+  var drives = [], results = [], logos = {}, notices = [], noticesAll = false;
   var clockOffset = 0;        // server time minus this device's time, so a wrong phone clock can't reopen a form
   var loadedOnce = false;
   var boardUpdatedAt = 0;
@@ -253,6 +261,7 @@
   var boardEl = document.getElementById('board');
   var countEl = document.getElementById('count');
   var resBoard = document.getElementById('resBoard');
+  var noticesBox = document.getElementById('noticesBox');
   var selRound = {};
   var updatedEl = document.getElementById('updated');
   var boardUpdatedEl = document.getElementById('boardUpdated');
@@ -384,7 +393,7 @@
   function dropAuth() {
     lsDel(LS_ENROLL); lsDel(LS_TOKEN); lsDel(LS_MY); lsDel(LS_FNAME);
     results = []; myReg = {}; myState = ''; myList = [];
-    lsSet(LS_DATA, { drives: drives, results: results, boardUpdatedAt: boardUpdatedAt });
+    lsSet(LS_DATA, { drives: drives, results: results, notices: notices, boardUpdatedAt: boardUpdatedAt });
     applyMyStatus(); render(); renderMyBox();
   }
 
@@ -392,7 +401,7 @@
   function refreshMyResults() {
     var enroll = lsStr(LS_ENROLL), token = lsStr(LS_TOKEN);
     if (!enroll || !token) {
-      if (results.length) { results = []; lsSet(LS_DATA, { drives: drives, results: results, boardUpdatedAt: boardUpdatedAt }); renderResults(); }
+      if (results.length) { results = []; lsSet(LS_DATA, { drives: drives, results: results, notices: notices, boardUpdatedAt: boardUpdatedAt }); renderResults(); }
       return;
     }
     google.script.run
@@ -405,7 +414,7 @@
         if (r.studentName && r.studentName !== lsStr(LS_FNAME)) { lsPut(LS_FNAME, r.studentName); changed = true; }
         results = next;
         if (changed) {
-          lsSet(LS_DATA, { drives: drives, results: results, boardUpdatedAt: boardUpdatedAt });
+          lsSet(LS_DATA, { drives: drives, results: results, notices: notices, boardUpdatedAt: boardUpdatedAt });
           renderResults();
           fetchLogos();
         }
@@ -558,7 +567,49 @@
   function myResultText(r) { return 'Dear ' + (lsStr(LS_FNAME) || lsStr(LS_NAME) || 'Student') + ' (' + lsStr(LS_ENROLL) + '), ' + myResultBody(r); }
 
   // ---------- page ----------
+  // ---------- general notices (not about one drive) ----------
+  function noticeCard(n) {
+    var c = el('div', 'notice' + (n.pinned ? ' pinned' : ''));
+    c.setAttribute('data-key', 'n:' + n.id);
+    var h = el('div', 'notice-h');
+    h.appendChild(el('h3', '', (n.pinned ? '\ud83d\udccc ' : '') + n.title));
+    if (nowMs() - (n.postedAt || 0) < 24 * 3600000) h.appendChild(el('span', 'badge-new', 'NEW'));
+    c.appendChild(h);
+    if (n.message) c.appendChild(el('p', 'notice-msg', n.message));
+    if (n.linkUrl) {
+      var a = el('a', 'btn', n.linkLabel || 'Open link');
+      a.href = n.linkUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      c.appendChild(a);
+    }
+    var meta = 'Posted ' + formatShort(n.postedAt);
+    if (n.updatedAt && n.postedAt && n.updatedAt - n.postedAt > 60000) meta += ' \u00b7 updated ' + formatShort(n.updatedAt);
+    if (n.expiresAt) meta += ' \u00b7 until ' + new Date(n.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    c.appendChild(el('p', 'updated-at', meta));
+    return c;
+  }
+  function renderNotices() {
+    noticesBox.innerHTML = '';
+    var now = nowMs();
+    var live = notices.filter(function (n) { return !(n.expiresAt > 0 && n.expiresAt < now); });
+    if (!live.length) return;
+    noticesBox.appendChild(el('h2', 'section', 'Notices'));
+    var limit = noticesAll ? live.length : 3;
+    live.slice(0, limit).forEach(function (n) { noticesBox.appendChild(noticeCard(n)); });
+    if (live.length > limit) {
+      var more = el('button', 'refresh', 'Show ' + (live.length - limit) + ' more notice' + (live.length - limit === 1 ? '' : 's'));
+      more.type = 'button'; more.style.marginBottom = '10px';
+      more.onclick = function () { noticesAll = true; renderNotices(); };
+      noticesBox.appendChild(more);
+    } else if (noticesAll && live.length > 3) {
+      var less = el('button', 'refresh', 'Show fewer'); less.type = 'button'; less.style.marginBottom = '10px';
+      less.onclick = function () { noticesAll = false; renderNotices(); };
+      noticesBox.appendChild(less);
+    }
+    var dr = el('h2', 'section', 'Drives'); noticesBox.appendChild(dr);
+  }
+
   function render() {
+    renderNotices();
     boardEl.innerHTML = '';
     var now = nowMs();
     var open = drives.filter(function (d) { return !(d.closesAt > 0 && d.closesAt <= now); });
@@ -674,6 +725,7 @@
     var m = {};
     drives.forEach(function (d) { m['d:' + d.name] = [d.postedAt, d.updatedAt, d.closesAt, d.note].join('|'); });
     results.forEach(function (r) { m['r:' + r.id] = [r.updatedAt, r.count].join('|'); });
+    notices.forEach(function (n) { m['n:' + n.id] = [n.updatedAt, n.pinned].join('|'); });
     return m;
   }
 
@@ -703,6 +755,7 @@
         if (!res || !res.success) { showError((res && res.message) || 'Could not load the notice board.'); return; }
         clockOffset = (res.serverNow || Date.now()) - Date.now();
         drives = res.drives || [];
+        notices = res.notices || [];
         boardUpdatedAt = res.boardUpdatedAt || 0;
         var sig = signatureMap(), changed = [];
         if (loadedOnce) Object.keys(sig).forEach(function (k) { if (prevSig[k] !== sig[k]) changed.push(k); });
@@ -718,7 +771,7 @@
           });
           toast('Notice board updated \u2014 ' + changed.length + (changed.length === 1 ? ' item changed' : ' items changed'));
         } else if (manual === true && !firstLoad) { toast('You have the latest version'); }
-        lsSet(LS_DATA, { drives: drives, results: results, boardUpdatedAt: boardUpdatedAt });
+        lsSet(LS_DATA, { drives: drives, results: results, notices: notices, boardUpdatedAt: boardUpdatedAt });
         fetchLogos();
         refreshMyStatus();
         refreshMyResults();
@@ -1143,7 +1196,7 @@
   logos = lsGet(LS_LOGOS) || {};
   var saved = lsGet(LS_DATA);
   if (saved && saved.drives) {
-    drives = saved.drives || []; results = saved.results || []; boardUpdatedAt = saved.boardUpdatedAt || 0;
+    drives = saved.drives || []; results = saved.results || []; notices = saved.notices || []; boardUpdatedAt = saved.boardUpdatedAt || 0;
     prevSig = signatureMap();
     loadedOnce = true;
     render();

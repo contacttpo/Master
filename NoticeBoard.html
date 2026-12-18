@@ -508,7 +508,7 @@
         if (r && r.authFailed) { dropAuth(); return; }
         if (!r || !r.success) return;
         var next = r.results || [];
-        var sigOf = function (a) { return a.map(function (x) { return [x.id, x.updatedAt, x.count, x.status, x.msg].join(':'); }).join('|'); };
+        var sigOf = function (a) { return a.map(function (x) { return [x.id, x.updatedAt, x.count, x.status, x.msg, x.linkUrl].join(':'); }).join('|'); };
         var changed = sigOf(next) !== sigOf(results);
         if (r.studentName && r.studentName !== lsStr(LS_FNAME)) { lsPut(LS_FNAME, r.studentName); changed = true; }
         results = next;
@@ -633,7 +633,9 @@
     var cleared = r.status === 'cleared';
     var txt = r.msg;
     if (!txt) {
-      if (cleared) {
+      if (r.status === 'registered') {
+        txt = r.linkUrl ? 'You are registered for {company}. Your link for the {round} is below.' : 'You are registered for {company}. Please check this notice for the {round}.';
+      } else if (cleared) {
         txt = r.show === 'selected' ? 'Congratulations! You have been selected by {company} after the {round}. Please report to the TPO Cell.'
           : 'Congratulations! You are shortlisted after the {round} of {company}. Please report to the TPO Cell.';
       } else {
@@ -654,13 +656,19 @@
       });
       return wrap;
     }
-    var box = el('div', 'mystatus ' + (r.status === 'cleared' ? 'cleared' : 'not'));
+    var box = el('div', 'mystatus ' + ((r.status === 'cleared' || r.status === 'registered') ? 'cleared' : 'not'));
     var nm = lsStr(LS_FNAME) || lsStr(LS_NAME) || '';
     var enr = lsStr(LS_ENROLL);
     var dear = el('div', 'dear', 'Dear ' + (nm || 'Student') + ' (' + enr + '),');
     dear.style.fontWeight = '700'; dear.style.marginBottom = '4px';
     box.appendChild(dear);
     box.appendChild(el('div', '', myResultBody(r)));
+    if (r.status === 'registered' && r.linkUrl) {      // test link: only registered students ever receive it
+      var a = el('a', 'btn', r.linkLabel || 'Open Test');
+      a.href = r.linkUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.style.marginTop = '10px'; a.style.display = 'inline-block';
+      box.appendChild(a);
+    }
     return box;
   }
   function myResultText(r) { return 'Dear ' + (lsStr(LS_FNAME) || lsStr(LS_NAME) || 'Student') + ' (' + lsStr(LS_ENROLL) + '), ' + myResultBody(r); }
@@ -751,14 +759,15 @@
     var cur = g.rounds.filter(function (r) { return r.id === selRound[g.key]; })[0] || g.latest;
     var box = el('div', 'res');
     var hd = el('div', 'res-h');
-    hd.appendChild(el('span', '', 'Your result \u00b7 ' + cur.round));
+    hd.appendChild(el('span', '', (cur.status === 'registered' ? 'For registered students \u00b7 ' : 'Your result \u00b7 ') + cur.round));
     if (nowMs() - cur.updatedAt < 24 * 3600000) hd.appendChild(el('span', 'badge-new', 'NEW'));
     box.appendChild(hd);
     if (g.rounds.length > 1) {
       var steps = el('div', 'steps');
       g.rounds.forEach(function (r, i) {
         if (i) steps.appendChild(el('span', 'sep', '\u203a'));
-        var b = el('button', (r.status === 'cleared' ? 'ok' : '') + (r.id === cur.id ? ' sel' : ''), (r.status === 'cleared' ? '\u2713 ' : '\u2013 ') + r.round);
+        var okR = (r.status === 'cleared' || r.status === 'registered');
+        var b = el('button', (okR ? 'ok' : '') + (r.id === cur.id ? ' sel' : ''), (okR ? '\u2713 ' : '\u2013 ') + r.round);
         b.type = 'button';
         b.onclick = function () { selRound[g.key] = r.id; rerender(); };
         steps.appendChild(b);

@@ -3221,6 +3221,30 @@
               <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" x-model="notices.form.notify"> Send a phone notification to students</label>
             </div>
           </div>
+          <div>
+            <label class="text-xs font-medium text-slate-600">Who should see this?</label>
+            <div class="flex flex-wrap gap-4 mt-1 text-sm text-slate-700">
+              <label class="flex items-center gap-2"><input type="radio" value="all" x-model="notices.form.audMode"> Every student</label>
+              <label class="flex items-center gap-2"><input type="radio" value="some" x-model="notices.form.audMode"> Only some courses / branches</label>
+            </div>
+            <div x-show="notices.form.audMode === 'some'" x-cloak class="mt-2 border border-slate-200 rounded-xl p-3 bg-slate-50">
+              <p class="text-[11px] text-slate-500 mb-2">Students see it after they sign in on the Notice Board, using their branch in Student Master Data. Tick a course for all its branches, or pick branches one by one.</p>
+              <template x-for="c in notices.courseOptions" :key="c">
+                <div class="mb-2">
+                  <label class="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                    <input type="checkbox" :checked="audCourseAll(c)" @change="toggleAudCourse(c)"> <span x-text="c"></span>
+                  </label>
+                  <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1 ml-6">
+                    <template x-for="b in (notices.branchOptions[c] || [])" :key="c + b">
+                      <label class="flex items-center gap-1.5 text-xs text-slate-600">
+                        <input type="checkbox" :checked="audHas(c, b)" @change="toggleAudBranch(c, b)"> <span x-text="b"></span>
+                      </label>
+                    </template>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
           <p class="text-xs text-slate-500" x-show="notices.loaded && notices.form.notify" x-cloak
              x-text="notices.pushReady ? ('Notification will go to the ' + notices.subscribers + ' phone(s) that turned notifications on.') : 'Phone notifications are not set up yet, so only the board will be updated.'"></p>
           <div class="flex items-center gap-3">
@@ -3250,6 +3274,7 @@
                   <span x-text="'Posted ' + noticeWhen(n.postedAt)"></span>
                   <span x-show="n.expiresAt" x-text="' · ' + (n.expired ? 'Expired ' : 'Shown until ') + noticeWhen(n.expiresAt, true)"></span>
                   <span x-show="n.linkUrl"> · has a link</span>
+                  <span class="inline-block ml-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium" x-show="n.audienceLabel" x-text="'Only: ' + n.audienceLabel"></span>
                 </p>
               </div>
               <div class="flex flex-col gap-1.5 flex-shrink-0">
@@ -6956,7 +6981,8 @@ function app() {
     // ---------- Activity Log ----------
     activityLog: { rows: [], total: 0, loading: false, search: '', roleFilter: '', actionTypeFilter: '' },
     notices: { rows: [], loading: false, loaded: false, saving: false, pushReady: false, subscribers: 0,
-               form: { id: '', title: '', message: '', linkUrl: '', linkLabel: '', pinned: false, expires: '', notify: true } },
+               courseOptions: [], branchOptions: {},
+               form: { id: '', title: '', message: '', linkUrl: '', linkLabel: '', pinned: false, expires: '', notify: true, audMode: 'all', audience: {} } },
     // "Live Board" for a round inside Manage Drive — the same GD-group +
     // bulk-marking tool volunteers used to get only via the "Manage"
     // button on their assigned round (Assign Volunteers tab). Lets an
@@ -8091,6 +8117,8 @@ function app() {
             this.notices.rows = res.notices || [];
             this.notices.pushReady = !!res.pushReady;
             this.notices.subscribers = res.subscribers || 0;
+            this.notices.courseOptions = res.courseOptions || [];
+            this.notices.branchOptions = res.branchOptionsByCourse || {};
             this.notices.loaded = true;
           } else this.showToast((res && res.message) || 'Could not load notices', 'error');
         })
@@ -8098,17 +8126,32 @@ function app() {
         .listGeneralNotices(this.adminToken);
     },
     resetNoticeForm() {
-      this.notices.form = { id: '', title: '', message: '', linkUrl: '', linkLabel: '', pinned: false, expires: '', notify: true };
+      this.notices.form = { id: '', title: '', message: '', linkUrl: '', linkLabel: '', pinned: false, expires: '', notify: true, audMode: 'all', audience: {} };
+    },
+    audHas(c, b) { return ((this.notices.form.audience[c]) || []).indexOf(b) !== -1; },
+    audCourseAll(c) { const all = this.notices.branchOptions[c] || []; return all.length > 0 && all.every(b => this.audHas(c, b)); },
+    toggleAudCourse(c) {
+      const a = Object.assign({}, this.notices.form.audience);
+      if (this.audCourseAll(c)) delete a[c]; else a[c] = (this.notices.branchOptions[c] || []).slice();
+      this.notices.form.audience = a;
+    },
+    toggleAudBranch(c, b) {
+      const a = Object.assign({}, this.notices.form.audience), cur = (a[c] || []).slice(), i = cur.indexOf(b);
+      if (i === -1) cur.push(b); else cur.splice(i, 1);
+      if (cur.length) a[c] = cur; else delete a[c];
+      this.notices.form.audience = a;
     },
     editNotice(n) {
       let exp = '';
       if (n.expiresAt) { const d = new Date(Number(n.expiresAt)); exp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-      this.notices.form = { id: n.id, title: n.title, message: n.message, linkUrl: n.linkUrl || '', linkLabel: n.linkLabel || '', pinned: !!n.pinned, expires: exp, notify: false };
+      this.notices.form = { id: n.id, title: n.title, message: n.message, linkUrl: n.linkUrl || '', linkLabel: n.linkLabel || '', pinned: !!n.pinned, expires: exp, notify: false,
+        audMode: n.audience ? 'some' : 'all', audience: JSON.parse(JSON.stringify(n.audience || {})) };
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     saveNotice() {
       const f = this.notices.form;
       if (!f.title.trim()) { this.showToast('Please type a title', 'error'); return; }
+      if (f.audMode === 'some' && !Object.keys(f.audience).length) { this.showToast('Tick at least one course or branch, or choose Every student', 'error'); return; }
       let expMs = '';
       if (f.expires) { const p = f.expires.split('-'); expMs = new Date(+p[0], +p[1] - 1, +p[2], 23, 59, 59).getTime(); }
       this.notices.saving = true;
@@ -8123,7 +8166,7 @@ function app() {
           } else this.showToast((res && res.message) || 'Could not post the notice', 'error');
         })
         .withFailureHandler(err => { this.notices.saving = false; this.showToast('Error: ' + err.message, 'error'); })
-        .publishGeneralNotice(this.adminToken, f.id, f.title, f.message, f.linkUrl, f.linkLabel, !!f.pinned, expMs, !!f.notify);
+        .publishGeneralNotice(this.adminToken, f.id, f.title, f.message, f.linkUrl, f.linkLabel, !!f.pinned, expMs, !!f.notify, f.audMode === 'some' ? f.audience : '');
     },
     deleteNotice(n) {
       if (!confirm('Delete this notice from the Notice Board?\n\n' + n.title)) return;

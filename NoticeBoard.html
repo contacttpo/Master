@@ -296,7 +296,7 @@
 
 <script>
 (function () {
-  var drives = [], results = [], logos = {}, notices = [], noticesAll = false;
+  var drives = [], results = [], logos = {}, notices = [], myNotices = [], noticesAll = false;
   var clockOffset = 0;        // server time minus this device's time, so a wrong phone clock can't reopen a form
   var loadedOnce = false;
   var boardUpdatedAt = 0;
@@ -441,13 +441,31 @@
   // The saved sign-in is no longer accepted (or was made before mobile digits were required): ask again.
   function dropAuth() {
     lsDel(LS_ENROLL); lsDel(LS_TOKEN); lsDel(LS_MY); lsDel(LS_FNAME);
+    myNotices = [];
     results = []; myReg = {}; myState = ''; myList = [];
     lsSet(LS_DATA, { drives: drives, results: results, notices: notices, boardUpdatedAt: boardUpdatedAt });
     applyMyStatus(); render(); renderMyBox();
   }
 
   // Result posts are private: the server returns only the ones for rounds this student took part in.
+  // Notices meant only for this student's course / branch (never part of the public board data).
+  function refreshMyNotices() {
+    var enroll = lsStr(LS_ENROLL), token = lsStr(LS_TOKEN);
+    if (!enroll || !token) { if (myNotices.length) { myNotices = []; renderNotices(); } return; }
+    google.script.run
+      .withSuccessHandler(function (r) {
+        if (r && r.authFailed) return;
+        if (!r || !r.success) return;
+        var sig = function (a) { return a.map(function (x) { return x.id + ':' + x.updatedAt; }).join('|'); };
+        var next = r.notices || [];
+        if (sig(next) !== sig(myNotices)) { myNotices = next; renderNotices(); }
+      })
+      .withFailureHandler(function () {})
+      .getNoticeMyNotices(enroll, token);
+  }
+
   function refreshMyResults() {
+    refreshMyNotices();
     var enroll = lsStr(LS_ENROLL), token = lsStr(LS_TOKEN);
     if (!enroll || !token) {
       if (results.length) { results = []; lsSet(LS_DATA, { drives: drives, results: results, notices: notices, boardUpdatedAt: boardUpdatedAt }); renderResults(); }
@@ -632,6 +650,7 @@
       a.href = n.linkUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
       c.appendChild(a);
     }
+    if (n.audienceLabel) { var for_ = el('p', 'updated-at', 'For you \u00b7 ' + n.audienceLabel); for_.style.fontWeight = '700'; for_.style.marginTop = '8px'; c.insertBefore(for_, c.children[1] || null); }
     var meta = 'Posted ' + formatShort(n.postedAt);
     if (n.updatedAt && n.postedAt && n.updatedAt - n.postedAt > 60000) meta += ' \u00b7 updated ' + formatShort(n.updatedAt);
     if (n.expiresAt) meta += ' \u00b7 until ' + new Date(n.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -641,7 +660,8 @@
   function renderNotices() {
     noticesBox.innerHTML = '';
     var now = nowMs();
-    var live = notices.filter(function (n) { return !(n.expiresAt > 0 && n.expiresAt < now); });
+    var live = notices.concat(myNotices).filter(function (n) { return !(n.expiresAt > 0 && n.expiresAt < now); })
+      .sort(function (a, b) { return ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((b.updatedAt || 0) - (a.updatedAt || 0)); });
     if (!live.length) return;
     noticesBox.appendChild(el('h2', 'section', 'Notices'));
     var limit = noticesAll ? live.length : 3;
@@ -776,7 +796,7 @@
     var m = {};
     drives.forEach(function (d) { m['d:' + d.name] = [d.postedAt, d.updatedAt, d.closesAt, d.note].join('|'); });
     results.forEach(function (r) { m['r:' + r.id] = [r.updatedAt, r.count].join('|'); });
-    notices.forEach(function (n) { m['n:' + n.id] = [n.updatedAt, n.pinned].join('|'); });
+    notices.concat(myNotices).forEach(function (n) { m['n:' + n.id] = [n.updatedAt, n.pinned].join('|'); });
     return m;
   }
 

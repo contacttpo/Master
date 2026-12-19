@@ -508,7 +508,7 @@
         if (r && r.authFailed) { dropAuth(); return; }
         if (!r || !r.success) return;
         var next = r.results || [];
-        var sigOf = function (a) { return a.map(function (x) { return [x.id, x.updatedAt, x.count, x.status, x.msg, x.linkUrl, x.linkOpensAt].join(':'); }).join('|'); };
+        var sigOf = function (a) { return a.map(function (x) { return [x.id, x.updatedAt, x.count, x.status, x.msg, x.linkUrl, x.linkOpensAt, x.linkClosesAt, x.linkClosed ? 1 : 0].join(':'); }).join('|'); };
         var changed = sigOf(next) !== sigOf(results);
         if (r.studentName && r.studentName !== lsStr(LS_FNAME)) { lsPut(LS_FNAME, r.studentName); changed = true; }
         results = next;
@@ -647,7 +647,69 @@
     return txt.replace(/\{name\}/gi, nm).replace(/\{enrollment\}/gi, lsStr(LS_ENROLL)).replace(/\{company\}/gi, r.company).replace(/\{round\}/gi, r.round)
       .replace(/\s+([!,.])/g, '$1').replace(/\s{2,}/g, ' ').trim();
   }
-  var openTimer = null;
+  // ---------- test-link button: locked before the opening time, closed after the closing time, countdown in between ----------
+  var lkTick = null;
+  function fmtLeft(ms) {
+    var s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+    if (d > 0) return d + 'd ' + h + 'h';
+    if (h > 0) return h + 'h ' + (m < 10 ? '0' : '') + m + 'm';
+    return m + 'm ' + (sec < 10 ? '0' : '') + sec + 's';
+  }
+  function fmtAt(ms) { return new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }); }
+  function lockLook(b) { b.style.opacity = '.55'; b.style.cursor = 'not-allowed'; b.style.filter = 'grayscale(.6)'; b.style.pointerEvents = 'none'; }
+  function ensureLkTick() { if (!lkTick) lkTick = setInterval(tickLinks, 1000); }
+  function closeLinkNode(node) {
+    node.removeAttribute('href'); node.removeAttribute('target'); node.setAttribute('data-lk', 'closed');
+    node.textContent = '\ud83d\udd12 Test closed'; lockLook(node);
+    var note = node.parentNode && node.parentNode.querySelector('.lk-note'); if (note) note.textContent = '';
+  }
+  function tickLinks() {
+    var nodes = document.querySelectorAll('[data-lk]');
+    if (!nodes.length) { clearInterval(lkTick); lkTick = null; return; }
+    var now = nowMs();
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i], st = node.getAttribute('data-lk');
+      var opens = Number(node.getAttribute('data-opens')) || 0, closes = Number(node.getAttribute('data-closes')) || 0;
+      var note = node.parentNode && node.parentNode.querySelector('.lk-note');
+      if (st === 'locked') {
+        if (now >= opens) { node.setAttribute('data-lk', 'loading'); node.textContent = 'Opening\u2026'; refreshMyResults(); setTimeout(refreshMyResults, 5000); }
+        else node.textContent = '\ud83d\udd12 Test opens in ' + fmtLeft(opens - now);
+      } else if (st === 'open' && closes) {
+        if (now >= closes) { closeLinkNode(node); refreshMyResults(); }
+        else if (note) note.textContent = 'Closes in ' + fmtLeft(closes - now);
+      }
+    }
+  }
+  function linkControl(r) {
+    var wrap = el('div');
+    wrap.style.marginTop = '10px';
+    var now = nowMs(), opens = r.linkOpensAt || 0, closes = r.linkClosesAt || 0;
+    var note = el('div', 'updated-at lk-note', ''); note.style.marginTop = '4px';
+    var b;
+    if (r.linkClosed || (closes && closes <= now)) {                     // after the closing time
+      b = el('button', 'btn', '\ud83d\udd12 Test closed'); b.type = 'button'; b.disabled = true; lockLook(b);
+      b.style.width = '100%'; b.setAttribute('data-lk', 'closed');
+    } else if (r.linkUrl) {                                               // open: the real link, only ever sent to registered students
+      b = el('a', 'btn', r.linkLabel || 'Open Test');
+      b.href = r.linkUrl; b.target = '_blank'; b.rel = 'noopener noreferrer'; b.style.display = 'block';
+      b.setAttribute('data-lk', 'open'); b.setAttribute('data-closes', String(closes));
+      b.addEventListener('click', function () {                           // tells the T&P Cell this student opened it (does not stop the link)
+        try { gs('recordNoticeLinkOpen', lsStr(LS_ENROLL), lsStr(LS_TOKEN), r.id).catch(function () {}); } catch (e) {}
+      });
+      if (closes) note.textContent = 'Closes in ' + fmtLeft(closes - now);
+    } else if (opens > now) {                                             // before the opening time: no link on the phone yet
+      b = el('button', 'btn', '\ud83d\udd12 Test opens in ' + fmtLeft(opens - now)); b.type = 'button'; b.disabled = true; lockLook(b);
+      b.style.width = '100%'; b.setAttribute('data-lk', 'locked'); b.setAttribute('data-opens', String(opens));
+      note.textContent = 'Opens ' + fmtAt(opens) + (closes ? ' \u00b7 closes ' + fmtAt(closes) : '');
+    } else {                                                              // opening time just passed, link not loaded yet
+      b = el('button', 'btn', 'Test is open \u2014 tap to load the link'); b.type = 'button'; b.style.width = '100%';
+      b.onclick = function () { refreshMyResults(); };
+    }
+    wrap.appendChild(b);
+    wrap.appendChild(note);
+    ensureLkTick();
+    return wrap;
+  }
   function myResultNode(r) {
     if (r.status === 'preview') {          // test post: the tester sees both messages
       var wrap = el('div');
@@ -664,26 +726,7 @@
     dear.style.fontWeight = '700'; dear.style.marginBottom = '4px';
     box.appendChild(dear);
     box.appendChild(el('div', '', myResultBody(r)));
-    if (r.status === 'registered' && r.linkUrl) {      // test link: only registered students ever receive it
-      var a = el('a', 'btn', r.linkLabel || 'Open Test');
-      a.href = r.linkUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      a.style.marginTop = '10px'; a.style.display = 'block';
-      box.appendChild(a);
-    } else if (r.status === 'registered' && r.linkOpensAt > 0) {   // locked until the opening time; the link itself is not on the phone yet
-      var wait = r.linkOpensAt - nowMs();
-      var lb = el('button', 'btn', '');
-      lb.type = 'button'; lb.style.marginTop = '10px'; lb.style.width = '100%';
-      if (wait > 0) {
-        lb.disabled = true; lb.style.opacity = '.55'; lb.style.cursor = 'not-allowed'; lb.style.filter = 'grayscale(.6)';
-        lb.textContent = '\ud83d\udd12 Test link opens at ' + new Date(r.linkOpensAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
-        if (openTimer) clearTimeout(openTimer);
-        openTimer = setTimeout(function () { refreshMyResults(); setTimeout(refreshMyResults, 6000); }, Math.min(wait + 1500, 2147000000));
-      } else {
-        lb.textContent = 'Test is open \u2014 tap to load the link';
-        lb.onclick = function () { refreshMyResults(); };
-      }
-      box.appendChild(lb);
-    }
+    if (r.status === 'registered' && (r.linkUrl || r.linkOpensAt > 0 || r.linkClosesAt > 0 || r.linkClosed)) box.appendChild(linkControl(r));
     return box;
   }
   function myResultText(r) { return 'Dear ' + (lsStr(LS_FNAME) || lsStr(LS_NAME) || 'Student') + ' (' + lsStr(LS_ENROLL) + '), ' + myResultBody(r); }

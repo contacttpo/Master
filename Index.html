@@ -3911,11 +3911,47 @@
                   <input type="text" x-model="noticeResults.linkLabel" maxlength="40" placeholder="Open Test"
                     class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
                 </div>
+                <div class="sm:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="text-xs font-medium text-slate-500">Test opens at <span class="font-normal text-slate-400">(optional)</span></label>
+                    <input type="datetime-local" x-model="noticeResults.linkOpensAt"
+                      class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                  </div>
+                  <div>
+                    <label class="text-xs font-medium text-slate-500">Test closes at <span class="font-normal text-slate-400">(optional)</span></label>
+                    <input type="datetime-local" x-model="noticeResults.linkClosesAt"
+                      class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                  </div>
+                  <p class="sm:col-span-2 text-xs text-slate-400 -mt-1">Before the opening time students see a locked button with a countdown, and the link is not sent to their phones at all. After the closing time the button locks again ("Test closed"). Leave a box empty for no limit.</p>
+                </div>
                 <div class="sm:col-span-3">
-                  <label class="text-xs font-medium text-slate-500">Test opens at <span class="font-normal text-slate-400">(optional)</span></label>
-                  <input type="datetime-local" x-model="noticeResults.linkOpensAt"
-                    class="w-full sm:w-72 mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
-                  <p class="text-xs text-slate-400 mt-1">Before this time students see a greyed-out button ("Test link opens at …") and the link is not sent to their phones at all. It unlocks by itself at this time. Leave empty to open the link straight away.</p>
+                  <label class="text-xs font-medium text-slate-500">Send to</label>
+                  <select x-model="noticeResults.audType" @change="noticeAudTypeChanged()" class="w-full sm:w-72 mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                    <option value="all">All registered students</option>
+                    <option value="present">Only those present in a round</option>
+                    <option value="branches">Only some branches</option>
+                  </select>
+                  <div x-show="noticeResults.audType === 'present'" x-cloak class="mt-2">
+                    <select x-model="noticeResults.audRound" class="w-full sm:w-72 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                      <option value="">Select a round</option>
+                      <template x-for="r in detail.rounds" :key="'aud-' + r.Round_Name">
+                        <option :value="r.Round_Name" x-text="r.Round_Name"></option>
+                      </template>
+                    </select>
+                    <p class="text-xs text-slate-400 mt-1">Students marked Present, Appeared, Shortlisted or Selected in that round.</p>
+                  </div>
+                  <div x-show="noticeResults.audType === 'branches'" x-cloak class="mt-2">
+                    <p x-show="noticeResults.branchesLoading" class="text-xs text-slate-400">Loading branches…</p>
+                    <p x-show="!noticeResults.branchesLoading && !noticeResults.branchOptions.length" class="text-xs text-slate-400">No student has registered for this company yet.</p>
+                    <div class="flex flex-wrap gap-2">
+                      <template x-for="b in noticeResults.branchOptions" :key="'br-' + b.branch">
+                        <label class="inline-flex items-center gap-1.5 text-xs border border-slate-200 rounded-full px-3 py-1 cursor-pointer bg-white">
+                          <input type="checkbox" :value="b.branch" x-model="noticeResults.audBranches" class="rounded border-slate-300 text-indigo-600">
+                          <span x-text="b.branch + ' (' + b.count + ')'"></span>
+                        </label>
+                      </template>
+                    </div>
+                  </div>
                 </div>
                 <p class="sm:col-span-3 text-xs text-slate-400 -mt-1">Only the students who registered for this company (and are signed in on the Notice Board) see this notice and the link — nobody else, and the link is never on the public page. Press <b>Publish</b> again after more students register to include them.</p>
               </div>
@@ -3972,14 +4008,57 @@
               <div x-show="noticeResults.posts.length" class="mt-5">
                 <p class="text-xs font-medium text-slate-500 mb-2">On the Notice Board now</p>
                 <template x-for="p in noticeResults.posts" :key="p.id">
-                  <div class="flex items-center justify-between gap-3 border border-slate-200 rounded-lg px-3 py-2 mb-2 text-sm">
-                    <div class="min-w-0">
-                      <p class="font-medium break-words"><span x-text="p.round"></span> · <span x-text="noticeShowLabel(p.show)"></span> <span x-show="p.testStatus" x-cloak class="ml-1 text-[10px] font-semibold bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded">TEST — testers only</span></p>
-                      <p class="text-xs text-slate-400"><span x-text="p.count"></span> students · updated <span x-text="noticeWhen(p.updatedAt)"></span></p>
+                  <div class="border border-slate-200 rounded-lg px-3 py-2 mb-2 text-sm">
+                    <div class="flex items-center justify-between gap-3">
+                      <div class="min-w-0">
+                        <p class="font-medium break-words"><span x-text="p.round"></span> · <span x-text="noticeShowLabel(p.show)"></span> <span x-show="p.testStatus" x-cloak class="ml-1 text-[10px] font-semibold bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded">TEST — testers only</span></p>
+                        <p class="text-xs text-slate-400"><span x-text="p.count"></span> students · updated <span x-text="noticeWhen(p.updatedAt)"></span><template x-if="p.show === 'registered' && p.linkUrl"><span> · opened by <b class="text-slate-600" x-text="p.opened"></b> of <span x-text="p.count"></span></span></template></p>
+                        <p x-show="p.show === 'registered' && p.linkUrl" x-cloak class="text-xs text-slate-400">
+                          <span x-text="p.linkOpensAt ? 'Opens ' + noticeWhen(p.linkOpensAt) : 'Open now'"></span><span x-show="p.linkClosesAt" x-text="' · Closes ' + noticeWhen(p.linkClosesAt)"></span>
+                        </p>
+                      </div>
+                      <div class="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">
+                        <button type="button" x-show="p.show === 'registered' && p.linkUrl" x-cloak @click="toggleNoticeOpens(p)" class="text-xs border border-emerald-200 text-emerald-700 hover:bg-emerald-50 bg-white px-2.5 py-1 rounded-lg">Who opened</button>
+                        <button type="button" x-show="p.show === 'registered' && p.linkUrl" x-cloak @click="startNoticeTimeEdit(p)" class="text-xs border border-slate-200 text-slate-700 hover:bg-slate-50 bg-white px-2.5 py-1 rounded-lg">Set times</button>
+                        <button type="button" @click="republishNoticeResult(p)" :disabled="noticeResults.publishing" class="text-xs border border-indigo-200 text-indigo-700 hover:bg-indigo-50 bg-white px-2.5 py-1 rounded-lg disabled:opacity-50">Refresh list</button>
+                        <button type="button" @click="removeNoticeResult(p)" class="text-xs border border-red-200 text-red-600 hover:bg-red-50 bg-white px-2.5 py-1 rounded-lg">Unpublish</button>
+                      </div>
                     </div>
-                    <div class="flex items-center gap-2 flex-shrink-0">
-                      <button type="button" @click="republishNoticeResult(p)" :disabled="noticeResults.publishing" class="text-xs border border-indigo-200 text-indigo-700 hover:bg-indigo-50 bg-white px-2.5 py-1 rounded-lg disabled:opacity-50">Refresh list</button>
-                      <button type="button" @click="removeNoticeResult(p)" class="text-xs border border-red-200 text-red-600 hover:bg-red-50 bg-white px-2.5 py-1 rounded-lg">Unpublish</button>
+                    <!-- quick edit of the opening / closing time of a link that is already live -->
+                    <div x-show="noticeResults.timeEdit.id === p.id" x-cloak class="mt-3 rounded-lg bg-slate-50 border border-slate-200 p-3">
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div><label class="text-xs font-medium text-slate-500">Test opens at</label>
+                          <input type="datetime-local" x-model="noticeResults.timeEdit.opens" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></div>
+                        <div><label class="text-xs font-medium text-slate-500">Test closes at</label>
+                          <input type="datetime-local" x-model="noticeResults.timeEdit.closes" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></div>
+                      </div>
+                      <p class="text-xs text-slate-400 mt-2">Leave a box empty for no limit. Saving does not send a new notification.</p>
+                      <div class="mt-2 flex gap-2">
+                        <button type="button" @click="saveNoticeTimeEdit(p)" :disabled="noticeResults.timeEdit.saving" class="text-xs bg-indigo-600 text-white px-3 py-1.5 rounded-lg disabled:opacity-50" x-text="noticeResults.timeEdit.saving ? 'Saving…' : 'Save times'"></button>
+                        <button type="button" @click="noticeResults.timeEdit.id = ''" class="text-xs border border-slate-200 bg-white px-3 py-1.5 rounded-lg">Cancel</button>
+                      </div>
+                    </div>
+                    <!-- who opened the link -->
+                    <div x-show="noticeResults.opensView.id === p.id" x-cloak class="mt-3 rounded-lg bg-slate-50 border border-slate-200 p-3">
+                      <p x-show="noticeResults.opensView.loading" class="text-xs text-slate-400">Loading…</p>
+                      <template x-if="noticeResults.opensView.data">
+                        <div>
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <button type="button" @click="noticeResults.opensView.tab = 'notOpened'" :class="noticeResults.opensView.tab === 'notOpened' ? 'bg-red-100 text-red-700 border-red-200' : 'bg-white text-slate-600 border-slate-200'" class="text-xs border px-3 py-1 rounded-full">Not opened (<span x-text="noticeResults.opensView.data.notOpened.length"></span>)</button>
+                            <button type="button" @click="noticeResults.opensView.tab = 'opened'" :class="noticeResults.opensView.tab === 'opened' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-white text-slate-600 border-slate-200'" class="text-xs border px-3 py-1 rounded-full">Opened (<span x-text="noticeResults.opensView.data.opened.length"></span>)</button>
+                            <button type="button" @click="downloadNoticeOpensCsv()" class="ml-auto text-xs border border-slate-200 bg-white px-3 py-1 rounded-full">Download CSV</button>
+                          </div>
+                          <div class="mt-2 max-h-64 overflow-y-auto">
+                            <template x-for="r in (noticeResults.opensView.tab === 'opened' ? noticeResults.opensView.data.opened : noticeResults.opensView.data.notOpened)" :key="'ov-' + r.enr">
+                              <div class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100">
+                                <span class="break-words"><span x-text="r.name"></span> <span class="text-slate-400" x-text="'(' + r.enr + ')'"></span> <span class="text-slate-400" x-text="r.branch"></span></span>
+                                <span x-show="noticeResults.opensView.tab === 'opened'" class="text-slate-400 flex-shrink-0" x-text="noticeWhen(r.first)"></span>
+                              </div>
+                            </template>
+                            <p x-show="!(noticeResults.opensView.tab === 'opened' ? noticeResults.opensView.data.opened : noticeResults.opensView.data.notOpened).length" class="text-xs text-slate-400 py-2">Nobody here.</p>
+                          </div>
+                        </div>
+                      </template>
                     </div>
                   </div>
                 </template>
@@ -7189,7 +7268,7 @@ function app() {
     ticker: { hidden: [], items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0, speed: 100, dur: 30 },   // speed = pixels per second
     noticeConfirm: { open: false, what: '', run: null },
     noticeUsage: { loaded: false, loading: false, devices: 0, installed: 0, notificationsOn: 0, active7: 0, since: 0, phonesRegistered: 0, platforms: {} },
-    noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', linkUrl: '', linkLabel: '', linkOpensAt: '', clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true },
+    noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', linkUrl: '', linkLabel: '', linkOpensAt: '', linkClosesAt: '', audType: 'all', audRound: '', audBranches: [], branchOptions: [], branchesLoading: false, timeEdit: { id: '', opens: '', closes: '', saving: false }, opensView: { id: '', loading: false, data: null, tab: 'notOpened' }, clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true },
     companyLogo: { name: '', data: '', exact: false, uploading: false },
     ptl: { loading: false, saving: false, saved: false, link: '', testWhen: '', message: '', opensAtLocal: '', closesAtLocal: '', isActive: true, state: '', stats: null },
     // Three ad-hoc "Custom Question" slots on top of the fixed field
@@ -12426,7 +12505,7 @@ function app() {
     syncCompanyLogo(name) {
       if (this._logoFor === name) return;
       this._logoFor = name;
-      this.noticeResults = { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', linkUrl: '', linkLabel: '', linkOpensAt: '', clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true };
+      this.noticeResults = { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', linkUrl: '', linkLabel: '', linkOpensAt: '', linkClosesAt: '', audType: 'all', audRound: '', audBranches: [], branchOptions: [], branchesLoading: false, timeEdit: { id: '', opens: '', closes: '', saving: false }, opensView: { id: '', loading: false, data: null, tab: 'notOpened' }, clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true };
       setTimeout(() => this.loadCompanyLogo(name), 0);
     },
     loadCompanyLogo(name) {
@@ -12624,6 +12703,7 @@ function app() {
       const nr = this.noticeResults;
       if (nr.show === 'registered') {
         nr.round = 'Online Test'; nr.message = '';
+        nr.audType = 'all'; nr.audRound = ''; nr.audBranches = [];
       } else {
         const rounds = this.detail.rounds || [];
         const isRound = rounds.some(r => String(r.Round_Name) === String(nr.round));
@@ -12653,6 +12733,10 @@ function app() {
     publishNoticeResult(notifyOverride) {
       const nr = this.noticeResults;
       if (!nr.round) { this.showToast(nr.show === 'registered' ? 'Type a notice title first' : 'Choose a round first', 'error'); return; }
+      if (nr.show === 'registered' && nr.audType === 'present' && !nr.audRound) { this.showToast('Choose the round for "present students"', 'error'); return; }
+      if (nr.show === 'registered' && nr.audType === 'branches' && !(nr.audBranches || []).length) { this.showToast('Tick at least one branch', 'error'); return; }
+      if (nr.show === 'registered' && nr.linkOpensAt && nr.linkClosesAt && new Date(nr.linkClosesAt) <= new Date(nr.linkOpensAt)) { this.showToast('Closing time must be after the opening time', 'error'); return; }
+      if (nr.show === 'registered' && (nr.linkOpensAt || nr.linkClosesAt) && !String(nr.linkUrl || '').trim()) { this.showToast('Paste the test link to use opening/closing times', 'error'); return; }
       if (nr.show === 'registered' && nr.linkOpensAt && !String(nr.linkUrl || '').trim()) { this.showToast('Paste the test link to use an opening time', 'error'); return; }
       if (nr.show === 'registered' && !String(nr.linkUrl || '').trim() && !String(nr.message || '').trim()) { this.showToast('Paste the test link or type a message', 'error'); return; }
       if (nr.testMode && !String(nr.testEnrollments || '').trim()) { this.showToast('Type at least one test enrollment number', 'error'); return; }
@@ -12700,7 +12784,7 @@ function app() {
           nr.statusOk = false;
           this.showToast(nr.status, 'error');
         })
-        .publishRoundResultToNotice(this.adminToken, company, nr.round, nr.show, nr.message, notify, nr.clearedMessage || '', nr.notClearedMessage || '', nr.testMode ? (nr.testEnrollments || '') : '', nr.testStatus || 'cleared', nr.show === 'registered' ? (nr.linkUrl || '') : '', nr.show === 'registered' ? (nr.linkLabel || '') : '', nr.show === 'registered' && nr.linkOpensAt ? new Date(nr.linkOpensAt).getTime() : '');
+        .publishRoundResultToNotice(this.adminToken, company, nr.round, nr.show, nr.message, notify, nr.clearedMessage || '', nr.notClearedMessage || '', nr.testMode ? (nr.testEnrollments || '') : '', nr.testStatus || 'cleared', nr.show === 'registered' ? (nr.linkUrl || '') : '', nr.show === 'registered' ? (nr.linkLabel || '') : '', nr.show === 'registered' && nr.linkOpensAt ? new Date(nr.linkOpensAt).getTime() : '', nr.show === 'registered' && nr.linkClosesAt ? new Date(nr.linkClosesAt).getTime() : '', nr.show === 'registered' ? { type: nr.audType, round: nr.audRound, branches: nr.audBranches } : null);
     },
     republishNoticeResult(p) {
       this.noticeResults.round = p.round;
@@ -12709,6 +12793,11 @@ function app() {
       this.noticeResults.linkUrl = p.linkUrl || '';
       this.noticeResults.linkLabel = p.linkLabel || '';
       this.noticeResults.linkOpensAt = p.linkOpensAt ? this.msToLocalInput(p.linkOpensAt) : '';
+      this.noticeResults.linkClosesAt = p.linkClosesAt ? this.msToLocalInput(p.linkClosesAt) : '';
+      const af = String(p.audFilter || '');
+      this.noticeResults.audType = af.indexOf('present:') === 0 ? 'present' : (af.indexOf('branch:') === 0 ? 'branches' : 'all');
+      this.noticeResults.audRound = af.indexOf('present:') === 0 ? af.slice(8) : '';
+      this.noticeResults.audBranches = af.indexOf('branch:') === 0 ? af.slice(7).split(',').filter(Boolean) : [];
       this.noticeResults.clearedMessage = p.clearedMessage || '';
       this.noticeResults.notClearedMessage = p.notClearedMessage || '';
       this.noticeResults.testMode = !!p.testStatus;
@@ -12747,6 +12836,63 @@ function app() {
           this.showToast(nr.status, 'error');
         })
         .unpublishNoticeResult(this.adminToken, p.id);
+    },
+    noticeAudTypeChanged() {
+      const nr = this.noticeResults;
+      if (nr.audType !== 'branches') return;
+      nr.branchesLoading = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          nr.branchesLoading = false;
+          nr.branchOptions = (res && res.success) ? (res.branches || []) : [];
+        })
+        .withFailureHandler(() => { nr.branchesLoading = false; })
+        .getNoticeRegisteredBranches(this.adminToken, this.detail.company.Company_Name);
+    },
+    startNoticeTimeEdit(p) {
+      const te = this.noticeResults.timeEdit;
+      if (te.id === p.id) { te.id = ''; return; }
+      te.id = p.id; te.saving = false;
+      te.opens = p.linkOpensAt ? this.msToLocalInput(p.linkOpensAt) : '';
+      te.closes = p.linkClosesAt ? this.msToLocalInput(p.linkClosesAt) : '';
+    },
+    saveNoticeTimeEdit(p) {
+      const te = this.noticeResults.timeEdit;
+      const o = te.opens ? new Date(te.opens).getTime() : 0, cl = te.closes ? new Date(te.closes).getTime() : 0;
+      if (o && cl && cl <= o) { this.showToast('Closing time must be after the opening time', 'error'); return; }
+      te.saving = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          te.saving = false;
+          if (res && res.success) { this.showToast('Times saved', 'success'); te.id = ''; this.loadNoticeResults(); }
+          else this.showToast((res && res.message) || 'Could not save the times', 'error');
+        })
+        .withFailureHandler(err => { te.saving = false; this.showToast('Error: ' + (err && err.message ? err.message : err), 'error'); })
+        .setNoticeLinkWindow(this.adminToken, p.id, o, cl);
+    },
+    toggleNoticeOpens(p) {
+      const ov = this.noticeResults.opensView;
+      if (ov.id === p.id) { ov.id = ''; return; }
+      ov.id = p.id; ov.loading = true; ov.data = null; ov.tab = 'notOpened';
+      google.script.run
+        .withSuccessHandler(res => {
+          ov.loading = false;
+          if (res && res.success) ov.data = res; else { this.showToast((res && res.message) || 'Could not load', 'error'); ov.id = ''; }
+        })
+        .withFailureHandler(err => { ov.loading = false; ov.id = ''; this.showToast('Error: ' + (err && err.message ? err.message : err), 'error'); })
+        .getNoticeLinkOpens(this.adminToken, p.id);
+    },
+    downloadNoticeOpensCsv() {
+      const d = this.noticeResults.opensView.data; if (!d) return;
+      const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const fmt = ms => ms ? new Date(ms).toLocaleString('en-IN') : '';
+      const rows = [['Name', 'Enrollment No', 'Branch', 'Opened the link', 'First opened', 'Last opened', 'Times opened']];
+      d.opened.forEach(r => rows.push([r.name, r.enr, r.branch, 'Yes', fmt(r.first), fmt(r.last), r.count]));
+      d.notOpened.forEach(r => rows.push([r.name, r.enr, r.branch, 'No', '', '', 0]));
+      const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = (d.round || 'test') + ' - who opened the link.csv';
+      document.body.appendChild(a); a.click(); a.remove();
     },
     msToLocalInput(ms) {
       if (!ms) return '';

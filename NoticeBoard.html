@@ -710,6 +710,21 @@
     ensureLkTick();
     return wrap;
   }
+  // ---------- tells the T&P Cell that this student has looked at their own result (once per result version) ----------
+  var seenPending = [];
+  function trackSeen(r) {
+    if (!r || !r.id || (r.status !== 'cleared' && r.status !== 'not_cleared')) return;
+    var k = 'nbseen_' + r.id + '_' + (r.updatedAt || 0);
+    if (lsStr(k)) return;
+    if (document.hidden) { if (seenPending.indexOf(r) === -1) seenPending.push(r); return; }   // not on screen yet
+    lsPut(k, '1');
+    try { gs('recordNoticeLinkOpen', lsStr(LS_ENROLL), lsStr(LS_TOKEN), r.id).catch(function () { lsDel(k); }); } catch (e) { lsDel(k); }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || !seenPending.length) return;
+    var list = seenPending; seenPending = [];
+    list.forEach(trackSeen);
+  });
   function myResultNode(r) {
     if (r.status === 'preview') {          // test post: the tester sees both messages
       var wrap = el('div');
@@ -726,6 +741,7 @@
     dear.style.fontWeight = '700'; dear.style.marginBottom = '4px';
     box.appendChild(dear);
     box.appendChild(el('div', '', myResultBody(r)));
+    trackSeen(r);
     if (r.status === 'registered' && (r.linkUrl || r.linkOpensAt > 0 || r.linkClosesAt > 0 || r.linkClosed)) box.appendChild(linkControl(r));
     return box;
   }

@@ -3924,6 +3924,26 @@
                   </div>
                   <p class="sm:col-span-2 text-xs text-slate-400 -mt-1">Before the opening time students see a locked button with a countdown, and the link is not sent to their phones at all. After the closing time the button locks again ("Test closed"). Leave a box empty for no limit.</p>
                 </div>
+                <div class="sm:col-span-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <p class="text-xs font-medium text-slate-500 mb-2">Automatic reminders <span class="font-normal text-slate-400">(phone notification)</span></p>
+                  <label class="flex items-center gap-2 text-xs text-slate-600 flex-wrap mb-1.5">
+                    <input type="checkbox" x-model="noticeResults.remPre" class="rounded border-slate-300 text-indigo-600">
+                    <span>Before it opens:</span>
+                    <select x-model.number="noticeResults.remPreMin" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white"><option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="30">30</option><option value="60">60</option></select>
+                    <span>minutes &mdash; to everyone</span>
+                  </label>
+                  <label class="flex items-center gap-2 text-xs text-slate-600 mb-1.5">
+                    <input type="checkbox" x-model="noticeResults.remOpen" class="rounded border-slate-300 text-indigo-600">
+                    <span>The moment it opens &mdash; to everyone</span>
+                  </label>
+                  <label class="flex items-center gap-2 text-xs text-slate-600 flex-wrap">
+                    <input type="checkbox" x-model="noticeResults.remClose" class="rounded border-slate-300 text-indigo-600">
+                    <span>Before it closes:</span>
+                    <select x-model.number="noticeResults.remCloseMin" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white"><option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="30">30</option></select>
+                    <span>minutes &mdash; only to students who have not opened the link</span>
+                  </label>
+                  <p class="text-xs text-slate-400 mt-2">Needs the opening / closing time above. Each reminder is sent once.</p>
+                </div>
                 <div class="sm:col-span-3">
                   <label class="text-xs font-medium text-slate-500">Send to</label>
                   <select x-model="noticeResults.audType" @change="noticeAudTypeChanged()" class="w-full sm:w-72 mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
@@ -4016,8 +4036,12 @@
                         <p x-show="p.show === 'registered' && p.linkUrl" x-cloak class="text-xs text-slate-400">
                           <span x-text="p.linkOpensAt ? 'Opens ' + noticeWhen(p.linkOpensAt) : 'Open now'"></span><span x-show="p.linkClosesAt" x-text="' · Closes ' + noticeWhen(p.linkClosesAt)"></span>
                         </p>
+                        <p x-show="p.show === 'registered' && (p.autoRemind || p.lastReminder)" x-cloak class="text-xs text-slate-400">
+                          <span x-show="p.autoRemind" x-text="'Auto reminders: ' + p.autoRemind.split(',').map(t => t.indexOf('pre') === 0 ? t.split(':')[1] + ' min before opening' : (t === 'open' ? 'when it opens' : t.split(':')[1] + ' min before closing')).join(' · ')"></span><span x-show="p.autoRemind && p.lastReminder"> · </span><span x-show="p.lastReminder" x-text="p.lastReminder ? 'last manual reminder ' + noticeWhen(p.lastReminder.at) + ' (to ' + p.lastReminder.count + ')' : ''"></span>
+                        </p>
                       </div>
                       <div class="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">
+<button type="button" x-show="p.show === 'registered' && p.linkUrl && !noticeLinkClosed(p)" x-cloak @click="remindNotOpened(p)" :disabled="noticeResults.reminding === p.id" class="text-xs border border-amber-300 text-amber-700 hover:bg-amber-50 bg-white px-2.5 py-1 rounded-lg disabled:opacity-50" x-text="noticeResults.reminding === p.id ? 'Sending…' : 'Remind not opened'"></button>
                         <button type="button" x-show="p.show === 'registered' && p.linkUrl" x-cloak @click="toggleNoticeOpens(p)" class="text-xs border border-emerald-200 text-emerald-700 hover:bg-emerald-50 bg-white px-2.5 py-1 rounded-lg">Who opened</button>
                         <button type="button" x-show="p.show === 'registered' && p.linkUrl" x-cloak @click="startNoticeTimeEdit(p)" class="text-xs border border-slate-200 text-slate-700 hover:bg-slate-50 bg-white px-2.5 py-1 rounded-lg">Set times</button>
                         <button type="button" @click="republishNoticeResult(p)" :disabled="noticeResults.publishing" class="text-xs border border-indigo-200 text-indigo-700 hover:bg-indigo-50 bg-white px-2.5 py-1 rounded-lg disabled:opacity-50">Refresh list</button>
@@ -4032,6 +4056,26 @@
                         <div><label class="text-xs font-medium text-slate-500">Test closes at</label>
                           <input type="datetime-local" x-model="noticeResults.timeEdit.closes" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></div>
                       </div>
+                      <div class="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <p class="text-xs font-medium text-slate-500 mb-2">Automatic reminders <span class="font-normal text-slate-400">(phone notification)</span></p>
+                  <label class="flex items-center gap-2 text-xs text-slate-600 flex-wrap mb-1.5">
+                    <input type="checkbox" x-model="noticeResults.timeEdit.remPre" class="rounded border-slate-300 text-indigo-600">
+                    <span>Before it opens:</span>
+                    <select x-model.number="noticeResults.timeEdit.remPreMin" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white"><option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="30">30</option><option value="60">60</option></select>
+                    <span>minutes &mdash; to everyone</span>
+                  </label>
+                  <label class="flex items-center gap-2 text-xs text-slate-600 mb-1.5">
+                    <input type="checkbox" x-model="noticeResults.timeEdit.remOpen" class="rounded border-slate-300 text-indigo-600">
+                    <span>The moment it opens &mdash; to everyone</span>
+                  </label>
+                  <label class="flex items-center gap-2 text-xs text-slate-600 flex-wrap">
+                    <input type="checkbox" x-model="noticeResults.timeEdit.remClose" class="rounded border-slate-300 text-indigo-600">
+                    <span>Before it closes:</span>
+                    <select x-model.number="noticeResults.timeEdit.remCloseMin" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-white"><option value="5">5</option><option value="10">10</option><option value="15">15</option><option value="30">30</option></select>
+                    <span>minutes &mdash; only to students who have not opened the link</span>
+                  </label>
+                  <p class="text-xs text-slate-400 mt-2">Needs the opening / closing time above. Each reminder is sent once.</p>
+                </div>
                       <p class="text-xs text-slate-400 mt-2">Leave a box empty for no limit. Saving does not send a new notification.</p>
                       <div class="mt-2 flex gap-2">
                         <button type="button" @click="saveNoticeTimeEdit(p)" :disabled="noticeResults.timeEdit.saving" class="text-xs bg-indigo-600 text-white px-3 py-1.5 rounded-lg disabled:opacity-50" x-text="noticeResults.timeEdit.saving ? 'Saving…' : 'Save times'"></button>
@@ -4046,7 +4090,8 @@
                           <div class="flex items-center gap-2 flex-wrap">
                             <button type="button" @click="noticeResults.opensView.tab = 'notOpened'" :class="noticeResults.opensView.tab === 'notOpened' ? 'bg-red-100 text-red-700 border-red-200' : 'bg-white text-slate-600 border-slate-200'" class="text-xs border px-3 py-1 rounded-full">Not opened (<span x-text="noticeResults.opensView.data.notOpened.length"></span>)</button>
                             <button type="button" @click="noticeResults.opensView.tab = 'opened'" :class="noticeResults.opensView.tab === 'opened' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-white text-slate-600 border-slate-200'" class="text-xs border px-3 py-1 rounded-full">Opened (<span x-text="noticeResults.opensView.data.opened.length"></span>)</button>
-                            <button type="button" @click="downloadNoticeOpensCsv()" class="ml-auto text-xs border border-slate-200 bg-white px-3 py-1 rounded-full">Download CSV</button>
+                            <button type="button" x-show="noticeResults.opensView.data.notOpened.length && !noticeLinkClosed(p)" @click="remindNotOpened(p)" :disabled="noticeResults.reminding === p.id" class="ml-auto text-xs border border-amber-300 text-amber-700 bg-white px-3 py-1 rounded-full disabled:opacity-50">Remind these <span x-text="noticeResults.opensView.data.notOpened.length"></span></button>
+                            <button type="button" @click="downloadNoticeOpensCsv()" class="text-xs border border-slate-200 bg-white px-3 py-1 rounded-full">Download CSV</button>
                           </div>
                           <div class="mt-2 max-h-64 overflow-y-auto">
                             <template x-for="r in (noticeResults.opensView.tab === 'opened' ? noticeResults.opensView.data.opened : noticeResults.opensView.data.notOpened)" :key="'ov-' + r.enr">
@@ -7268,7 +7313,7 @@ function app() {
     ticker: { hidden: [], items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0, speed: 100, dur: 30 },   // speed = pixels per second
     noticeConfirm: { open: false, what: '', run: null },
     noticeUsage: { loaded: false, loading: false, devices: 0, installed: 0, notificationsOn: 0, active7: 0, since: 0, phonesRegistered: 0, platforms: {} },
-    noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', linkUrl: '', linkLabel: '', linkOpensAt: '', linkClosesAt: '', audType: 'all', audRound: '', audBranches: [], branchOptions: [], branchesLoading: false, timeEdit: { id: '', opens: '', closes: '', saving: false }, opensView: { id: '', loading: false, data: null, tab: 'notOpened' }, clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true },
+    noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', linkUrl: '', linkLabel: '', linkOpensAt: '', linkClosesAt: '', remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10, reminding: '', audType: 'all', audRound: '', audBranches: [], branchOptions: [], branchesLoading: false, timeEdit: { id: '', opens: '', closes: '', saving: false, remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10 }, opensView: { id: '', loading: false, data: null, tab: 'notOpened' }, clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true },
     companyLogo: { name: '', data: '', exact: false, uploading: false },
     ptl: { loading: false, saving: false, saved: false, link: '', testWhen: '', message: '', opensAtLocal: '', closesAtLocal: '', isActive: true, state: '', stats: null },
     // Three ad-hoc "Custom Question" slots on top of the fixed field
@@ -12505,7 +12550,7 @@ function app() {
     syncCompanyLogo(name) {
       if (this._logoFor === name) return;
       this._logoFor = name;
-      this.noticeResults = { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', linkUrl: '', linkLabel: '', linkOpensAt: '', linkClosesAt: '', audType: 'all', audRound: '', audBranches: [], branchOptions: [], branchesLoading: false, timeEdit: { id: '', opens: '', closes: '', saving: false }, opensView: { id: '', loading: false, data: null, tab: 'notOpened' }, clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true };
+      this.noticeResults = { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', linkUrl: '', linkLabel: '', linkOpensAt: '', linkClosesAt: '', remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10, reminding: '', audType: 'all', audRound: '', audBranches: [], branchOptions: [], branchesLoading: false, timeEdit: { id: '', opens: '', closes: '', saving: false, remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10 }, opensView: { id: '', loading: false, data: null, tab: 'notOpened' }, clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true };
       setTimeout(() => this.loadCompanyLogo(name), 0);
     },
     loadCompanyLogo(name) {
@@ -12733,6 +12778,8 @@ function app() {
     publishNoticeResult(notifyOverride) {
       const nr = this.noticeResults;
       if (!nr.round) { this.showToast(nr.show === 'registered' ? 'Type a notice title first' : 'Choose a round first', 'error'); return; }
+      if (nr.show === 'registered' && (nr.remPre || nr.remOpen) && !nr.linkOpensAt) { this.showToast('Set an opening time to use those reminders', 'error'); return; }
+      if (nr.show === 'registered' && nr.remClose && !nr.linkClosesAt) { this.showToast('Set a closing time for the "before it closes" reminder', 'error'); return; }
       if (nr.show === 'registered' && nr.audType === 'present' && !nr.audRound) { this.showToast('Choose the round for "present students"', 'error'); return; }
       if (nr.show === 'registered' && nr.audType === 'branches' && !(nr.audBranches || []).length) { this.showToast('Tick at least one branch', 'error'); return; }
       if (nr.show === 'registered' && nr.linkOpensAt && nr.linkClosesAt && new Date(nr.linkClosesAt) <= new Date(nr.linkOpensAt)) { this.showToast('Closing time must be after the opening time', 'error'); return; }
@@ -12769,6 +12816,7 @@ function app() {
                 ? 'Published — ' + res.count + ' registered student' + (res.count === 1 ? '' : 's') + ' can now see it on the Notice Board.'
                 : 'Published — ' + res.count + ' student' + (res.count === 1 ? '' : 's') + ' are now on the Notice Board.');
             nr.statusOk = true;
+            if (res.reminderTimer === false) nr.status += ' (Automatic reminders are saved, but the timer could not be started \u2014 they still go out while someone has the Notice Board or this admin page open.)';
             this.showToast('Published to the Notice Board', 'success');
             nr.message = ''; nr.clearedMessage = ''; nr.notClearedMessage = '';
             this.loadNoticeResults();
@@ -12784,7 +12832,7 @@ function app() {
           nr.statusOk = false;
           this.showToast(nr.status, 'error');
         })
-        .publishRoundResultToNotice(this.adminToken, company, nr.round, nr.show, nr.message, notify, nr.clearedMessage || '', nr.notClearedMessage || '', nr.testMode ? (nr.testEnrollments || '') : '', nr.testStatus || 'cleared', nr.show === 'registered' ? (nr.linkUrl || '') : '', nr.show === 'registered' ? (nr.linkLabel || '') : '', nr.show === 'registered' && nr.linkOpensAt ? new Date(nr.linkOpensAt).getTime() : '', nr.show === 'registered' && nr.linkClosesAt ? new Date(nr.linkClosesAt).getTime() : '', nr.show === 'registered' ? { type: nr.audType, round: nr.audRound, branches: nr.audBranches } : null);
+        .publishRoundResultToNotice(this.adminToken, company, nr.round, nr.show, nr.message, notify, nr.clearedMessage || '', nr.notClearedMessage || '', nr.testMode ? (nr.testEnrollments || '') : '', nr.testStatus || 'cleared', nr.show === 'registered' ? (nr.linkUrl || '') : '', nr.show === 'registered' ? (nr.linkLabel || '') : '', nr.show === 'registered' && nr.linkOpensAt ? new Date(nr.linkOpensAt).getTime() : '', nr.show === 'registered' && nr.linkClosesAt ? new Date(nr.linkClosesAt).getTime() : '', nr.show === 'registered' ? { type: nr.audType, round: nr.audRound, branches: nr.audBranches } : null, nr.show === 'registered' ? this.remindObj(nr) : null);
     },
     republishNoticeResult(p) {
       this.noticeResults.round = p.round;
@@ -12794,6 +12842,7 @@ function app() {
       this.noticeResults.linkLabel = p.linkLabel || '';
       this.noticeResults.linkOpensAt = p.linkOpensAt ? this.msToLocalInput(p.linkOpensAt) : '';
       this.noticeResults.linkClosesAt = p.linkClosesAt ? this.msToLocalInput(p.linkClosesAt) : '';
+      this.parseAutoRemind(p.autoRemind, this.noticeResults);
       const af = String(p.audFilter || '');
       this.noticeResults.audType = af.indexOf('present:') === 0 ? 'present' : (af.indexOf('branch:') === 0 ? 'branches' : 'all');
       this.noticeResults.audRound = af.indexOf('present:') === 0 ? af.slice(8) : '';
@@ -12837,6 +12886,35 @@ function app() {
         })
         .unpublishNoticeResult(this.adminToken, p.id);
     },
+    remindObj(o) { return { pre: o.remPre ? Number(o.remPreMin) || 10 : 0, open: !!o.remOpen, close: o.remClose ? Number(o.remCloseMin) || 10 : 0 }; },
+    parseAutoRemind(str, o) {
+      o.remPre = false; o.remPreMin = 10; o.remOpen = false; o.remClose = false; o.remCloseMin = 10;
+      String(str || '').split(',').forEach(t => {
+        const parts = t.split(':'), k = parts[0], m = Number(parts[1]) || 10;
+        if (k === 'pre') { o.remPre = true; o.remPreMin = m; }
+        else if (k === 'open') o.remOpen = true;
+        else if (k === 'close') { o.remClose = true; o.remCloseMin = m; }
+      });
+    },
+    noticeLinkClosed(p) { return !!(p.linkClosesAt && p.linkClosesAt <= Date.now()); },
+    remindNotOpened(p) {
+      const nr = this.noticeResults;
+      const left = Math.max(0, (p.count || 0) - (p.opened || 0));
+      if (!confirm('Send a phone reminder to the students who have not opened the \u201c' + p.round + '\u201d link yet' + (left ? ' (about ' + left + ')' : '') + '?')) return;
+      nr.reminding = p.id;
+      google.script.run
+        .withSuccessHandler(res => {
+          nr.reminding = '';
+          if (res && res.success) {
+            if (!res.targeted) this.showToast(res.message || 'Everyone has already opened the link.', 'success');
+            else if (!res.sent) this.showToast(res.targeted + ' students have not opened it, but none of their phones could be reached (notifications may be off).', 'error');
+            else this.showToast('Reminder sent to ' + res.sent + ' phone' + (res.sent === 1 ? '' : 's') + ' (' + res.targeted + ' students have not opened it yet).', 'success');
+            this.loadNoticeResults();
+          } else this.showToast((res && res.message) || 'Could not send the reminder', 'error');
+        })
+        .withFailureHandler(err => { nr.reminding = ''; this.showToast('Error: ' + (err && err.message ? err.message : err), 'error'); })
+        .sendNoticeLinkReminder(this.adminToken, p.id, '');
+    },
     noticeAudTypeChanged() {
       const nr = this.noticeResults;
       if (nr.audType !== 'branches') return;
@@ -12855,20 +12933,23 @@ function app() {
       te.id = p.id; te.saving = false;
       te.opens = p.linkOpensAt ? this.msToLocalInput(p.linkOpensAt) : '';
       te.closes = p.linkClosesAt ? this.msToLocalInput(p.linkClosesAt) : '';
+      this.parseAutoRemind(p.autoRemind, te);
     },
     saveNoticeTimeEdit(p) {
       const te = this.noticeResults.timeEdit;
       const o = te.opens ? new Date(te.opens).getTime() : 0, cl = te.closes ? new Date(te.closes).getTime() : 0;
       if (o && cl && cl <= o) { this.showToast('Closing time must be after the opening time', 'error'); return; }
+      if ((te.remPre || te.remOpen) && !o) { this.showToast('Set an opening time to use those reminders', 'error'); return; }
+      if (te.remClose && !cl) { this.showToast('Set a closing time for the "before it closes" reminder', 'error'); return; }
       te.saving = true;
       google.script.run
         .withSuccessHandler(res => {
           te.saving = false;
-          if (res && res.success) { this.showToast('Times saved', 'success'); te.id = ''; this.loadNoticeResults(); }
+          if (res && res.success) { this.showToast(res.reminderTimer === false ? 'Saved. The reminder timer could not be started, so reminders go out only while someone has the Notice Board or admin page open.' : 'Saved', res.reminderTimer === false ? 'error' : 'success'); te.id = ''; this.loadNoticeResults(); }
           else this.showToast((res && res.message) || 'Could not save the times', 'error');
         })
         .withFailureHandler(err => { te.saving = false; this.showToast('Error: ' + (err && err.message ? err.message : err), 'error'); })
-        .setNoticeLinkWindow(this.adminToken, p.id, o, cl);
+        .setNoticeLinkWindow(this.adminToken, p.id, o, cl, this.remindObj(te));
     },
     toggleNoticeOpens(p) {
       const ov = this.noticeResults.opensView;

@@ -3864,7 +3864,7 @@
             </button>
             <div x-show="noticeResults.open" x-cloak class="mt-4">
               <p class="text-xs text-slate-400 mb-3">
-                Pick a round and who to show (or choose <b>Registered students only</b> to share a test link). Every student who opens the Notice Board link can see the list — each student's name, enrollment no. and branch (no phone or email).
+                Pick a round and who to show (or choose <b>Registered students only</b> to share a test link). Each student sees only their own result, with their name and enrollment no. — nobody sees the list of other students.
                 The list is a snapshot of right now: after you change results, press <b>Publish</b> again to refresh it.
               </p>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3988,6 +3988,10 @@
                 </div>
                 <p class="sm:col-span-2 text-xs text-slate-400 -mt-1">Each student sees “Dear name (enrollment no.),” first, then the message. You can use {company} and {round} in either message — they are replaced for each student.</p>
               </div>
+              <label class="mt-3 flex items-center gap-2 text-xs text-slate-500 cursor-pointer" x-show="noticeResults.show !== 'registered'">
+                <input type="checkbox" x-model="noticeResults.includeRejected" class="rounded border-slate-300 text-indigo-600">
+                <span>Also tell students marked <b>Rejected</b> in this round (each sees only their own message)</span>
+              </label>
               <label class="mt-3 flex items-center gap-2 text-xs text-slate-500 cursor-pointer" x-show="!noticeResults.testMode">
                 <input type="checkbox" x-model="noticeNotify" class="rounded border-slate-300 text-indigo-600">
                 <span>Also send a phone notification to students</span>
@@ -4324,6 +4328,78 @@
             </div>
           </div>
 
+          <!-- Publish a round's result to the Notice Board (opened from the Round Manager) -->
+          <div x-show="noticeResults.rpOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" @keydown.escape.window="noticeResults.rpOpen = false">
+            <div class="absolute inset-0 bg-slate-900/50" @click="noticeResults.rpOpen = false"></div>
+            <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-5">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h3 class="brand-heading text-indigo-700">Publish result to the Notice Board</h3>
+                  <p class="text-xs text-slate-500 mt-0.5"><span x-text="detail.company.Company_Name"></span> &middot; <b x-text="noticeResults.round"></b></p>
+                </div>
+                <button type="button" @click="noticeResults.rpOpen = false" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+              </div>
+              <p class="mt-3 text-xs text-slate-500 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">Each student sees <b>only their own result</b> &mdash; &ldquo;Dear Vikas (enrollment no.), you are shortlisted&hellip;&rdquo; or the not-cleared message &mdash; and nobody sees the list of other students.</p>
+              <div class="mt-4">
+                <label class="text-xs font-medium text-slate-500">Good news goes to</label>
+                <select x-model="noticeResults.show" class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                  <option value="shortlisted">Shortlisted students</option>
+                  <option value="selected">Selected students</option>
+                  <option value="both">Shortlisted &amp; Selected</option>
+                </select>
+              </div>
+              <label class="mt-3 flex items-start gap-2 text-sm text-slate-700 cursor-pointer">
+                <input type="checkbox" x-model="noticeResults.includeRejected" class="mt-0.5 rounded border-slate-300 text-indigo-600">
+                <span>Also tell <b>Rejected</b> students <span class="text-xs text-slate-400">(each sees only their own &ldquo;not cleared&rdquo; message)</span></span>
+              </label>
+              <p class="mt-2 text-xs text-emerald-700" x-text="roundPubSummary()"></p>
+              <div class="mt-3 grid grid-cols-1 gap-3">
+                <div>
+                  <label class="text-xs font-medium text-slate-500">Message to students who <b>cleared</b> this round <span class="font-normal text-slate-400">(optional)</span></label>
+                  <textarea x-model="noticeResults.clearedMessage" rows="2" maxlength="250" placeholder="Leave empty for: Congratulations! You are shortlisted after the {round} of {company}. Please report to the TPO Cell."
+                    class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+                </div>
+                <div x-show="noticeResults.includeRejected">
+                  <label class="text-xs font-medium text-slate-500">Message to <b>rejected</b> students <span class="font-normal text-slate-400">(optional)</span></label>
+                  <textarea x-model="noticeResults.notClearedMessage" rows="2" maxlength="250" placeholder="Leave empty for: You could not clear the {round} of {company}. Better luck next time."
+                    class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+                </div>
+                <div>
+                  <label class="text-xs font-medium text-slate-500">Extra note shown to everyone <span class="font-normal text-slate-400">(optional)</span></label>
+                  <input type="text" x-model="noticeResults.message" maxlength="300" placeholder="e.g. Shortlisted students report to Lab 2 at 10 AM on Monday"
+                    class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                </div>
+              </div>
+              <p class="mt-2 text-xs text-slate-400">Each student sees &ldquo;Dear name (enrollment no.),&rdquo; first. You can use {company}, {round}, {name} and {enrollment} in the messages.</p>
+              <label class="mt-3 flex items-center gap-2 text-xs text-slate-500 cursor-pointer" x-show="!noticeResults.testMode">
+                <input type="checkbox" x-model="noticeNotify" class="rounded border-slate-300 text-indigo-600">
+                <span>Also send a phone notification (&ldquo;Your result is out&rdquo; &mdash; it does not reveal the result)</span>
+              </label>
+              <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                <label class="flex items-center gap-2 text-sm font-medium text-amber-800 cursor-pointer">
+                  <input type="checkbox" x-model="noticeResults.testMode" class="rounded border-amber-300 text-amber-600">
+                  <span>Test first &mdash; show it ONLY to my test enrollment number(s)</span>
+                </label>
+                <input x-show="noticeResults.testMode" x-cloak type="text" x-model="noticeResults.testEnrollments" placeholder="your own number &mdash; separate several with commas"
+                  class="w-full mt-2 border border-amber-300 rounded-lg px-3 py-2 text-sm bg-white">
+              </div>
+              <p x-show="noticeResults.status" x-text="noticeResults.status" class="mt-3 text-sm rounded-lg px-3 py-2 border"
+                :class="noticeResults.statusOk ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'"></p>
+              <p x-show="noticeResultFor(noticeResults.round)" x-cloak class="mt-3 text-xs text-emerald-700">
+                &#10003; On the Notice Board now (updated <span x-text="noticeWhen((noticeResultFor(noticeResults.round) || {}).updatedAt)"></span>). Publish again after you change any student's result.
+              </p>
+              <div class="mt-4 flex items-center gap-3 flex-wrap">
+                <button type="button" @click="publishFromRoundModal()" :disabled="noticeResults.publishing"
+                  :class="noticeResults.testMode ? 'bg-amber-500 hover:bg-amber-600' : 'bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-700 hover:to-indigo-600'"
+                  class="text-white text-sm font-medium px-6 py-2 rounded-lg transition disabled:opacity-50"
+                  x-text="noticeResults.publishing ? 'Publishing...' : (noticeResults.testMode ? 'Publish TEST (only to testers)' : (noticeResultFor(noticeResults.round) ? 'Update on Notice Board' : 'Publish'))"></button>
+                <button type="button" x-show="noticeResultFor(noticeResults.round)" x-cloak @click="removeNoticeResult(noticeResultFor(noticeResults.round))" :disabled="noticeResults.publishing"
+                  class="text-sm font-medium px-4 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 bg-white disabled:opacity-50">Unpublish</button>
+                <button type="button" @click="noticeResults.rpOpen = false" class="text-sm px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-600">Close</button>
+              </div>
+            </div>
+          </div>
+
           <!-- Round Manager -->
           <div class="bg-white border border-slate-200 border-l-4 border-l-emerald-400 rounded-2xl shadow-sm p-6 mb-6">
             <div class="flex items-center justify-between mb-4">
@@ -4384,6 +4460,11 @@
                       </td>
                       <td class="py-2 text-right whitespace-nowrap">
                         <button @click="openRoundStudentsModal(r.Round_Name)" class="text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-full px-3 py-1.5 text-xs font-medium mr-3 transition-colors">Students</button>
+                        <button @click="openRoundPublish(r)"
+                          :class="noticeResultFor(r.Round_Name) ? 'text-violet-800 bg-violet-100 hover:bg-violet-200 border-violet-300' : 'text-violet-700 bg-violet-50 hover:bg-violet-100 border-violet-200'"
+                          class="border rounded-full px-3 py-1.5 text-xs font-medium mr-3 transition-colors"
+                          :title="noticeResultFor(r.Round_Name) ? 'Result is on the Notice Board — click to update or take it down' : 'Publish this round\'s result to the Notice Board'"
+                          x-text="noticeResultFor(r.Round_Name) ? 'Published ✓' : 'Publish'"></button>
                         <button @click="toggleRoundCompleted(r)"
                           :class="r.Round_Status === 'Completed'
                             ? 'text-amber-700 bg-amber-50 hover:bg-amber-100 border-amber-200'
@@ -7313,7 +7394,7 @@ function app() {
     ticker: { hidden: [], items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0, speed: 100, dur: 30 },   // speed = pixels per second
     noticeConfirm: { open: false, what: '', run: null },
     noticeUsage: { loaded: false, loading: false, devices: 0, installed: 0, notificationsOn: 0, active7: 0, since: 0, phonesRegistered: 0, platforms: {} },
-    noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', linkUrl: '', linkLabel: '', linkOpensAt: '', linkClosesAt: '', remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10, reminding: '', audType: 'all', audRound: '', audBranches: [], branchOptions: [], branchesLoading: false, timeEdit: { id: '', opens: '', closes: '', saving: false, remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10 }, opensView: { id: '', loading: false, data: null, tab: 'notOpened' }, clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true },
+    noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', linkUrl: '', linkLabel: '', linkOpensAt: '', linkClosesAt: '', rpOpen: false, includeRejected: true, remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10, reminding: '', audType: 'all', audRound: '', audBranches: [], branchOptions: [], branchesLoading: false, timeEdit: { id: '', opens: '', closes: '', saving: false, remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10 }, opensView: { id: '', loading: false, data: null, tab: 'notOpened' }, clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true },
     companyLogo: { name: '', data: '', exact: false, uploading: false },
     ptl: { loading: false, saving: false, saved: false, link: '', testWhen: '', message: '', opensAtLocal: '', closesAtLocal: '', isActive: true, state: '', stats: null },
     // Three ad-hoc "Custom Question" slots on top of the fixed field
@@ -12550,8 +12631,9 @@ function app() {
     syncCompanyLogo(name) {
       if (this._logoFor === name) return;
       this._logoFor = name;
-      this.noticeResults = { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', linkUrl: '', linkLabel: '', linkOpensAt: '', linkClosesAt: '', remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10, reminding: '', audType: 'all', audRound: '', audBranches: [], branchOptions: [], branchesLoading: false, timeEdit: { id: '', opens: '', closes: '', saving: false, remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10 }, opensView: { id: '', loading: false, data: null, tab: 'notOpened' }, clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true };
+      this.noticeResults = { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', linkUrl: '', linkLabel: '', linkOpensAt: '', linkClosesAt: '', rpOpen: false, includeRejected: true, remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10, reminding: '', audType: 'all', audRound: '', audBranches: [], branchOptions: [], branchesLoading: false, timeEdit: { id: '', opens: '', closes: '', saving: false, remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10 }, opensView: { id: '', loading: false, data: null, tab: 'notOpened' }, clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true };
       setTimeout(() => this.loadCompanyLogo(name), 0);
+      setTimeout(() => { if (this.detail && this.detail.company && this.adminToken) this.loadNoticeResults(); }, 400);
     },
     loadCompanyLogo(name) {
       this.companyLogo = { name: name, data: '', exact: false, uploading: false };
@@ -12795,7 +12877,7 @@ function app() {
         // from the Publish button: confirm before buzzing every phone
         this.askNoticeNotify(nr.show === 'registered'
           ? 'Publishing \u201c' + nr.round + '\u201d for ' + this.detail.company.Company_Name + ' will show it (and the link) only to the students registered for this company, and can send them a phone notification.'
-          : 'Publishing the \u201c' + nr.round + '\u201d result for ' + this.detail.company.Company_Name + ' will put the list on the Notice Board and can send a phone notification.',
+          : 'Publishing the \u201c' + nr.round + '\u201d result for ' + this.detail.company.Company_Name + ' will show each student only their own result on the Notice Board, and can send a phone notification.',
           send => this._doPublishNoticeResult(send));
         return;
       }
@@ -12819,6 +12901,7 @@ function app() {
             if (res.reminderTimer === false) nr.status += ' (Automatic reminders are saved, but the timer could not be started \u2014 they still go out while someone has the Notice Board or this admin page open.)';
             this.showToast('Published to the Notice Board', 'success');
             nr.message = ''; nr.clearedMessage = ''; nr.notClearedMessage = '';
+            nr.rpOpen = false;
             this.loadNoticeResults();
           } else {
             nr.status = (res && res.message) || 'Could not publish the result.';
@@ -12832,7 +12915,7 @@ function app() {
           nr.statusOk = false;
           this.showToast(nr.status, 'error');
         })
-        .publishRoundResultToNotice(this.adminToken, company, nr.round, nr.show, nr.message, notify, nr.clearedMessage || '', nr.notClearedMessage || '', nr.testMode ? (nr.testEnrollments || '') : '', nr.testStatus || 'cleared', nr.show === 'registered' ? (nr.linkUrl || '') : '', nr.show === 'registered' ? (nr.linkLabel || '') : '', nr.show === 'registered' && nr.linkOpensAt ? new Date(nr.linkOpensAt).getTime() : '', nr.show === 'registered' && nr.linkClosesAt ? new Date(nr.linkClosesAt).getTime() : '', nr.show === 'registered' ? { type: nr.audType, round: nr.audRound, branches: nr.audBranches } : null, nr.show === 'registered' ? this.remindObj(nr) : null);
+        .publishRoundResultToNotice(this.adminToken, company, nr.round, nr.show, nr.message, notify, nr.clearedMessage || '', nr.notClearedMessage || '', nr.testMode ? (nr.testEnrollments || '') : '', nr.testStatus || 'cleared', nr.show === 'registered' ? (nr.linkUrl || '') : '', nr.show === 'registered' ? (nr.linkLabel || '') : '', nr.show === 'registered' && nr.linkOpensAt ? new Date(nr.linkOpensAt).getTime() : '', nr.show === 'registered' && nr.linkClosesAt ? new Date(nr.linkClosesAt).getTime() : '', nr.show === 'registered' ? { type: nr.audType, round: nr.audRound, branches: nr.audBranches } : null, nr.show === 'registered' ? this.remindObj(nr) : null, nr.show === 'registered' ? true : nr.includeRejected !== false);
     },
     republishNoticeResult(p) {
       this.noticeResults.round = p.round;
@@ -12843,6 +12926,7 @@ function app() {
       this.noticeResults.linkOpensAt = p.linkOpensAt ? this.msToLocalInput(p.linkOpensAt) : '';
       this.noticeResults.linkClosesAt = p.linkClosesAt ? this.msToLocalInput(p.linkClosesAt) : '';
       this.parseAutoRemind(p.autoRemind, this.noticeResults);
+      this.noticeResults.includeRejected = String(p.audFilter || '') !== 'norejected';
       const af = String(p.audFilter || '');
       this.noticeResults.audType = af.indexOf('present:') === 0 ? 'present' : (af.indexOf('branch:') === 0 ? 'branches' : 'all');
       this.noticeResults.audRound = af.indexOf('present:') === 0 ? af.slice(8) : '';
@@ -12914,6 +12998,35 @@ function app() {
         })
         .withFailureHandler(err => { nr.reminding = ''; this.showToast('Error: ' + (err && err.message ? err.message : err), 'error'); })
         .sendNoticeLinkReminder(this.adminToken, p.id, '');
+    },
+    openRoundPublish(r) {
+      const nr = this.noticeResults;
+      const ex = this.noticeResultFor(r.Round_Name);
+      const live = ex && ['shortlisted', 'selected', 'both'].indexOf(ex.show) !== -1 ? ex : null;
+      nr.round = r.Round_Name;
+      nr.show = live ? live.show : 'shortlisted';
+      nr.message = live ? (live.message || '') : '';
+      nr.clearedMessage = live ? (live.clearedMessage || '') : '';
+      nr.notClearedMessage = live ? (live.notClearedMessage || '') : '';
+      nr.includeRejected = live ? String(live.audFilter || '') !== 'norejected' : true;
+      nr.testMode = false; nr.testEnrollments = ''; nr.testStatus = 'cleared';
+      nr.status = ''; nr.statusOk = false;
+      nr.rpOpen = true;
+      this.loadNoticeResults();
+    },
+    roundPubRow() { return (this.detail.rounds || []).find(x => String(x.Round_Name) === String(this.noticeResults.round)) || null; },
+    roundPubSummary() {
+      const r = this.roundPubRow(), nr = this.noticeResults; if (!r) return '';
+      const sl = Number(r.Students_Shortlisted) || 0, se = Number(r.Students_Selected) || 0, rj = Number(r.Students_Rejected) || 0;
+      const good = nr.show === 'selected' ? se : (nr.show === 'both' ? sl + se : sl);
+      const goodLabel = nr.show === 'selected' ? 'selected' : (nr.show === 'both' ? 'shortlisted / selected' : 'shortlisted');
+      return good + ' ' + goodLabel + (nr.includeRejected !== false ? ' + ' + rj + ' rejected' : '') + ' student' + ((good + (nr.includeRejected !== false ? rj : 0)) === 1 ? '' : 's') + ' will each see their own result';
+    },
+    publishFromRoundModal() {
+      const nr = this.noticeResults;
+      if (nr.testMode) { this.publishNoticeResult(true); return; }
+      if (!confirm('Publish the \u201c' + nr.round + '\u201d result? ' + this.roundPubSummary() + '.' + (this.noticeNotify ? ' A phone notification will be sent.' : ''))) return;
+      this.publishNoticeResult(!!this.noticeNotify);
     },
     noticeAudTypeChanged() {
       const nr = this.noticeResults;

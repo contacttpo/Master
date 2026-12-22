@@ -12800,9 +12800,9 @@ function app() {
       return ['Android', 'iPhone', 'Other'].filter(k => p[k]).map(k => k + ' ' + p[k].devices + ' (' + p[k].installed + ' installed)').join('  ·  ');
     },
     // ---- "Notify students?" confirmation: only asked when a notification would really go out ----
-    noticeWillNotify() { return !!(this.noticeNotify && this.noticeBoard.pushReady && this.noticeBoard.subscribers > 0); },
+    noticeWillNotify() { return !!this.noticeNotify; },
     askNoticeNotify(what, run) {
-      if (!this.noticeWillNotify()) { run(false); return; }      // nobody to notify (or box unticked): just do it
+      if (!this.noticeWillNotify()) { run(false); return; }      // box unticked: just do it (the server reports if nobody can be notified)
       this.noticeConfirm = { open: true, what: what, run: run };
     },
     noticeConfirmRun(send) {
@@ -12861,7 +12861,7 @@ function app() {
             this.noticeBoard.shown = !!res.shown;
             this.noticeBoard.url = res.boardUrl || this.noticeBoard.url;
             this.noticeBoard.saved = true;
-            this.showToast(res.shown ? 'Added to the Notice Board' : 'Removed from the Notice Board', 'success');
+            this.showToast((res.shown ? 'Added to the Notice Board' : 'Removed from the Notice Board') + (res.pushed ? ' · ' + this.pushNote_(res.pushed) : ''), 'success');
           } else {
             this.showToast((res && res.message) || 'Could not update the Notice Board', 'error');
           }
@@ -12886,7 +12886,7 @@ function app() {
           this.noticeBoard.noteSaving = false;
           if (res && res.success) {
             this.noticeBoard.note = res.note || '';
-            this.showToast(res.note ? 'Update posted on the Notice Board' : 'Message removed from the Notice Board', 'success');
+            this.showToast((res.note ? 'Update posted on the Notice Board' : 'Message removed from the Notice Board') + (res.pushed ? ' · ' + this.pushNote_(res.pushed) : ''), 'success');
           } else this.showToast((res && res.message) || 'Could not post the update', 'error');
         })
         .withFailureHandler(err => { this.noticeBoard.noteSaving = false; this.showToast('Error: ' + (err && err.message ? err.message : err), 'error'); })
@@ -12967,7 +12967,7 @@ function app() {
             nr.statusOk = true;
             if (res.pushed) nr.status += ' ' + this.pushNote_(res.pushed);
             if (res.reminderTimer === false) nr.status += ' (Automatic reminders are saved, but the timer could not be started \u2014 they still go out while someone has the Notice Board or this admin page open.)';
-            this.showToast('Published to the Notice Board', 'success');
+            this.showToast('Published to the Notice Board' + (res.pushed ? ' · ' + this.pushNote_(res.pushed) : ''), 'success');
             nr.message = ''; nr.clearedMessage = ''; nr.notClearedMessage = '';
             nr.rpOpen = false;
             this.loadNoticeResults();

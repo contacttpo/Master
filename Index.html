@@ -923,13 +923,18 @@
               <button type="button" @click="liveFab.openCo[c.Company_Name] = !liveFab.openCo[c.Company_Name]"
                 :aria-expanded="!!liveFab.openCo[c.Company_Name]"
                 class="w-full flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-50 hover:bg-slate-100 text-left">
-                <span class="min-w-0 font-semibold text-slate-800 text-sm break-words" x-text="c.Company_Name"></span>
+                <span class="min-w-0 block">
+                  <span class="block font-semibold text-slate-800 text-sm break-words" x-text="c.Company_Name"></span>
+                  <span class="block text-xs mt-1 whitespace-pre-line break-words" :class="(c.rounds[0].Company_Remark || '').trim() ? 'text-slate-600' : 'text-slate-400 italic'"
+                    x-text="(c.rounds[0].Company_Remark || '').trim() || 'No remark yet'"></span>
+                </span>
                 <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" class="w-4 h-4 flex-shrink-0 text-slate-400 transition-transform"
                   :class="liveFab.openCo[c.Company_Name] ? 'rotate-180' : ''">
                   <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
                 </svg>
               </button>
               <div x-show="liveFab.openCo[c.Company_Name]" class="divide-y divide-slate-100 border-t border-slate-200">
+                <div class="px-3 py-2.5 text-xs text-slate-400" x-show="c.rounds.every(r => r.isAttendance)">No rounds created yet.</div>
                 <template x-for="r in c.rounds" :key="r.Company_Name + r.Round_Name">
                   <div class="px-3 py-2.5" x-show="!r.isAttendance">
                     <div class="text-sm text-indigo-600" x-text="r.Round_Name + ' · ' + r.total + ' student(s)'"></div>

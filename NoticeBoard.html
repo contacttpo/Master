@@ -998,32 +998,21 @@
     boardEl.appendChild(s); countEl.textContent = '\u00a0';
   }
 
-  var loadSeq = 0, retryTimer = null, retries = 0;
-  function loadFailed(msg) {
-    showError(msg);
-    if (!loadedOnce) return;
-    updatedEl.textContent = 'Could not check for updates \u2014 showing the last saved copy. Trying again\u2026';
-    if (retries < 3) { retries++; clearTimeout(retryTimer); retryTimer = setTimeout(load, 5000 * retries); }
-  }
-
   function load(manual) {
-    var seq = ++loadSeq;
     refreshBtn.disabled = true;
     if (!loadedOnce) boardEl.innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>';
+    var done = false;
     var guard = setTimeout(function () {
-      if (seq !== loadSeq) return;
-      refreshBtn.disabled = false;           // a late reply is still used when it arrives
-      if (loadedOnce) updatedEl.textContent = 'Still checking for updates\u2026';
-      else showError('This is taking longer than usual. Please check your internet and try again.');
+      if (done) return;
+      done = true; refreshBtn.disabled = false;
+      showError('This is taking longer than usual. Please check your internet and try again.');
     }, 25000);
 
     google.script.run
       .withSuccessHandler(function (res) {
-        clearTimeout(guard);
-        if (seq !== loadSeq) return;           // a newer check is already on its way
-        refreshBtn.disabled = false;
-        if (!res || !res.success) { loadFailed((res && res.message) || 'Could not load the notice board.'); return; }
-        retries = 0; clearTimeout(retryTimer);
+        if (done) return;
+        done = true; clearTimeout(guard); refreshBtn.disabled = false;
+        if (!res || !res.success) { showError((res && res.message) || 'Could not load the notice board.'); return; }
         clockOffset = (res.serverNow || Date.now()) - Date.now();
         drives = res.drives || [];
         notices = res.notices || [];
@@ -1050,10 +1039,9 @@
         boardUpdatedEl.textContent = boardUpdatedAt ? 'Notice board last updated by the T&P Cell: ' + formatWhen(boardUpdatedAt) : '';
       })
       .withFailureHandler(function (err) {
-        clearTimeout(guard);
-        if (seq !== loadSeq) return;
-        refreshBtn.disabled = false;
-        loadFailed('Could not load the notice board. ' + (err && err.message ? err.message : ''));
+        if (done) return;
+        done = true; clearTimeout(guard); refreshBtn.disabled = false;
+        showError('Could not load the notice board. ' + (err && err.message ? err.message : ''));
       })
       .getNoticeBoardData();
   }
@@ -1415,30 +1403,6 @@
     });
   }
 
-  // Repairs alerts that stopped silently: the subscription was lost, or the T&P Cell's
-  // key changed. Also re-saves the phone (hourly) in case its record was removed.
-  function healPush(reg) {
-    var enroll = lsStr(LS_ENROLL), wasOn = !!lsStr(LS_REG);
-    return reg.pushManager.getSubscription().then(function (sub) {
-      pushOn = !!sub; renderAppBox();
-      if (!enroll || (!sub && !wasOn)) return;
-      return gs('getNoticePushConfig').then(function (cfg) {
-        if (!cfg || !cfg.enabled || !cfg.publicKey) return;
-        var key = urlB64ToUint8(cfg.publicKey);
-        var used = sub && sub.options && sub.options.applicationServerKey;
-        var stale = !!used && new Uint8Array(used).join() !== key.join();
-        function fresh() { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }); }
-        var ready = !sub ? fresh() : (stale ? sub.unsubscribe().then(fresh) : Promise.resolve(sub));
-        return ready.then(function (s) {
-          pushOn = true; renderAppBox();
-          if (s === sub && Date.now() - Number(lsStr(LS_REG) || 0) < 3600000) return;
-          return gs('registerNoticeSubscriber', enroll, JSON.stringify(s), platformLabel())
-            .then(function (r) { if (r && r.success) lsPut(LS_REG, String(Date.now())); });
-        });
-      });
-    }).catch(function () { pushOn = false; renderAppBox(); });
-  }
-
   function disableNotifications() {
     if (!swReg) return;
     swReg.pushManager.getSubscription().then(function (sub) {
@@ -1461,12 +1425,21 @@
     navigator.serviceWorker.register('/sw.js').then(function (reg) {
       swReg = reg;
       clearBadge();
-      if (pushOk && Notification.permission === 'granted') healPush(reg);
-      else renderAppBox();
+      if (pushOk && Notification.permission === 'granted') {
+        reg.pushManager.getSubscription().then(function (sub) {
+          pushOn = !!sub;
+          // Keep the phone's record fresh (once a day), so removed phones are easy to tell apart.
+          var enroll = lsStr(LS_ENROLL), last = Number(lsStr(LS_REG) || 0);
+          if (sub && enroll && Date.now() - last > 86400000) {
+            gs('registerNoticeSubscriber', enroll, JSON.stringify(sub), platformLabel()).then(function (r) { if (r && r.success) lsPut(LS_REG, String(Date.now())); }).catch(function () {});
+          }
+          renderAppBox();
+        }).catch(function () { renderAppBox(); });
+      } else { renderAppBox(); }
     }).catch(function () { appBox.hidden = true; });
     // A notification arrived while the board is open: refresh it right away.
     navigator.serviceWorker.addEventListener('message', function (e) {
-      if (e.data && e.data.type === 'notice-update') { load(); if (!document.hidden) setTimeout(clearBadge, 1500); }
+      if (e.data && e.data.type === 'notice-update') { load(); if (!document.hidden && navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {}); }
     });
   }
   renderAppBox();

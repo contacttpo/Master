@@ -4266,6 +4266,38 @@
             <p class="text-xs text-slate-400 mt-2">Accepted formats: PDF, PPT/PPTX, DOC/DOCX</p>
           </div>
 
+          <!-- Course-wise Job Descriptions -->
+          <div class="bg-white border border-slate-200 border-l-4 border-l-amber-400 rounded-2xl shadow-sm p-6 mb-6">
+            <h3 class="brand-heading text-amber-700 mb-1">Course-wise Job Descriptions</h3>
+            <p class="text-xs text-slate-400 mb-3">Tick the courses for each JD and upload its file. Students see only the JD for their course. Courses not ticked anywhere see the general Job Description above.</p>
+            <template x-for="n in [1, 2, 3]" :key="n">
+              <div class="border border-slate-200 rounded-xl p-4 mb-3">
+                <div class="flex items-center justify-between gap-3 flex-wrap mb-2">
+                  <div class="text-sm min-w-0">
+                    <span class="font-semibold text-slate-700" x-text="'JD ' + n"></span>
+                    <a x-show="jdSlot(n).url" :href="jdSlot(n).url" target="_blank" class="text-indigo-600 hover:underline ml-2 break-all" x-text="jdSlot(n).name || 'View file'"></a>
+                    <span x-show="!jdSlot(n).url" class="text-slate-400 ml-2">No file yet</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <label class="cursor-pointer text-sm font-medium border border-indigo-200 text-indigo-700 hover:bg-indigo-50 bg-white px-4 py-2 rounded-lg whitespace-nowrap">
+                      <span x-text="courseJdBusy === n ? 'Saving...' : (jdSlot(n).url ? 'Replace File' : 'Upload File')"></span>
+                      <input type="file" accept=".pdf,.ppt,.pptx,.doc,.docx" class="hidden" @change="uploadCourseJD(n, $event)" :disabled="courseJdBusy !== 0">
+                    </label>
+                    <button type="button" x-show="jdSlot(n).url" @click="removeCourseJD(n)" :disabled="courseJdBusy !== 0" class="text-red-700 bg-red-50 border border-red-200 rounded-full px-3 py-1.5 text-xs font-medium">Remove</button>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-x-4 gap-y-2">
+                  <template x-for="course in regFormCourseOptions" :key="course">
+                    <label class="flex items-center gap-1.5 text-sm text-slate-600">
+                      <input type="checkbox" :checked="jdSlot(n).courses.includes(course)" :disabled="courseJdBusy !== 0" @change="toggleJDCourse(n, course, $event.target.checked)">
+                      <span x-text="course"></span>
+                    </label>
+                  </template>
+                </div>
+              </div>
+            </template>
+          </div>
+
           <!-- Company Profile File: shown to students next to the Job Description on the registration form -->
           <div class="bg-white border border-slate-200 border-l-4 border-l-sky-400 rounded-2xl shadow-sm p-6 mb-6">
             <div class="flex items-center justify-between">
@@ -7358,6 +7390,7 @@ function app() {
     roundTypes: ['Online Test', 'Aptitude Test', 'Group Discussion', 'Technical Interview', 'HR Interview', 'Case Study'],
     studentForm: { _show: false, _isEdit: false, S_No: '', Enrollment_No: '', Student_Name: '', Reference_ID: '', Branch: '', College: '', Category: '', Email_ID: '' },
     jdUploading: false,
+    courseJdBusy: 0,
     profileUploading: false,
     offerLetterUploadingFor: null, // Enrollment_No currently uploading, or null
     askingForPhoto: false,
@@ -10602,6 +10635,63 @@ function app() {
       };
       reader.readAsDataURL(file);
       event.target.value = '';
+    },
+
+    // ---------- Course-wise Job Descriptions ----------
+    jdSlot(n) {
+      let list = [];
+      try { list = JSON.parse((this.detail.company && this.detail.company.Course_JDs_JSON) || '[]'); } catch (e) {}
+      const x = list.find(i => i.slot === n) || {};
+      return { url: x.url || '', name: x.name || '', courses: x.courses || [] };
+    },
+
+    courseJdCall_(n, fnName, args, doneText) {
+      const company = this.detail.company;
+      this.courseJdBusy = n;
+      google.script.run
+        .withSuccessHandler(res => {
+          this.courseJdBusy = 0;
+          if (res.success) {
+            company.Course_JDs_JSON = res.json;
+            this.showToast(doneText);
+            if (res.warning) this.showToast(res.warning, 'error');
+          } else {
+            this.showToast(res.message || 'Could not save', 'error');
+            this.loadCompanyDetail(company.Company_Name);
+          }
+        })
+        .withFailureHandler(err => {
+          this.courseJdBusy = 0;
+          this.showToast('Error: ' + err.message, 'error');
+          this.loadCompanyDetail(company.Company_Name);
+        })[fnName](...args);
+    },
+
+    toggleJDCourse(n, course, on) {
+      const courses = this.jdSlot(n).courses.filter(c => c !== course);
+      if (on) courses.push(course);
+      this.courseJdCall_(n, 'uploadJobDescription', [this.detail.company.Company_Name, '', '', '', n, courses], 'Courses saved');
+    },
+
+    uploadCourseJD(n, event) {
+      const file = event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      if (file.size > 15 * 1024 * 1024) {
+        this.showToast('File is too large (max 15MB).', 'error');
+        return;
+      }
+      const name = this.detail.company.Company_Name;
+      const courses = this.jdSlot(n).courses;
+      const reader = new FileReader();
+      reader.onload = e => this.courseJdCall_(n, 'uploadJobDescription',
+        [name, e.target.result.split(',')[1], file.name, file.type, n, courses], 'JD ' + n + ' uploaded');
+      reader.readAsDataURL(file);
+    },
+
+    removeCourseJD(n) {
+      if (!confirm('Remove JD ' + n + ' and its course ticks? (The file itself will stay in Drive.)')) return;
+      this.courseJdCall_(n, 'removeJobDescription', [this.detail.company.Company_Name, n], 'JD ' + n + ' removed');
     },
 
     handleProfileUpload(event) {

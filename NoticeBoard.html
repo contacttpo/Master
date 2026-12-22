@@ -78,9 +78,9 @@
   .body { min-width: 0; }
   .title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .title h3 { margin: 0; font-size: 1.2rem; font-weight: 800; color: var(--text); word-break: break-word; }
-  .badge-new { background: #dcfce7; color: #166534; font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .badge-new { background: #dcfce7; color: #166534; font-size: .75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
   @media (prefers-color-scheme: dark) { .badge-new { background: #14532d; color: #bbf7d0; } }
-  .badge-reg { background: #d1fae5; color: #065f46; font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .badge-reg { background: #d1fae5; color: #065f46; font-size: .75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
   @media (prefers-color-scheme: dark) { .badge-reg { background: #064e3b; color: #a7f3d0; } }
   .btn.done { background: #047857; color: #fff; }
   .btn.done:hover { background: #065f46; }
@@ -103,7 +103,7 @@
     background-size: 200% 100%; animation: sk 1.2s ease infinite; margin-bottom: 12px; }
   @keyframes sk { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
 
-  .badge-upd { background: #fef3c7; color: #92400e; font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .badge-upd { background: #fef3c7; color: #92400e; font-size: .75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
   @media (prefers-color-scheme: dark) { .badge-upd { background: #78350f; color: #fde68a; } }
   .note { margin: 10px 0 0; padding: 8px 10px; border-radius: 10px; font-size: .82rem; font-weight: 600;
     background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
@@ -134,7 +134,7 @@
   .foot-line { margin: 2px 0; }
   .elig-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px; }
   .elig-course { font-size: .7rem; font-weight: 700; margin-right: 2px; background: var(--navy); color: #fff; padding: 2px 8px; border-radius: 6px; }
-  .chip.br { font-size: .68rem; padding: 2px 7px; font-weight: 600; }
+  .chip.br { font-size: .75rem; padding: 2px 7px; font-weight: 600; }
   [hidden] { display: none !important; }
   .appbox { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 16px; padding: 14px; margin: 0 0 14px; }
   .appbox.slim { padding: 8px 12px; border-radius: 12px; margin: 0 0 10px; border-left-width: 3px; }
@@ -180,7 +180,7 @@
   .steps button.ok { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
   .steps button.sel { outline: 2px solid var(--brand); outline-offset: 1px; }
   .plist li.me { background: #dcfce7; color: #166534; border-radius: 8px; font-weight: 700; }
-  .plist li .you { margin-left: 8px; font-size: .68rem; font-weight: 700; background: #166534; color: #fff; padding: 1px 7px; border-radius: 999px; }
+  .plist li .you { margin-left: 8px; font-size: .75rem; font-weight: 700; background: #166534; color: #fff; padding: 1px 7px; border-radius: 999px; }
   @media (prefers-color-scheme: dark) {
     .mystatus.cleared { background: #052e1c; color: #a7f3d0; border-color: #065f46; }
     .mystatus.not { background: #16223a; color: #cbd5e1; }
@@ -286,15 +286,48 @@
 
   a:focus-visible, button:focus-visible, input:focus-visible, .btn:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+  /* ===== v2: bottom tabs, quick facts, text size, accessibility ===== */
+  :root { --disabled-text: #565d6b; }
+  @media (prefers-color-scheme: dark) { :root { --disabled-text: #a79e86; } }
+  .skip { position: absolute; left: -999px; top: 8px; background: #141414; color: #fff; padding: 12px 16px; border-radius: 10px; z-index: 100; font-weight: 700; }
+  .skip:focus { left: 8px; }
+  html[data-ts="1"] { font-size: 112.5%; }
+  html[data-ts="2"] { font-size: 125%; }
+  .wrap { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+  .tsrow { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin: 0 0 6px; font-size: .78rem; color: var(--muted); }
+  .tsrow button { min-width: 44px; min-height: 44px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 12px; font: inherit; font-weight: 800; cursor: pointer; }
+  .tsrow button[aria-pressed="true"] { border-color: var(--gold-dark); box-shadow: inset 0 0 0 2px var(--gold); }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; background: var(--card); border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom, 0px); box-shadow: 0 -8px 20px -14px rgba(0,0,0,.45); }
+  .tabbar .in { max-width: 640px; margin: 0 auto; display: flex; }
+  .tabbar button { flex: 1; min-height: 58px; background: none; border: 0; color: var(--muted); font: inherit; font-size: .78rem; font-weight: 700;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; position: relative; }
+  .tabbar button[aria-current="true"] { color: var(--text); box-shadow: inset 0 3px 0 var(--gold-dark); }
+  .tabbar .ico { font-size: 1.25rem; line-height: 1; }
+  .tabbar .cnt { position: absolute; top: 5px; left: calc(50% + 10px); min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: var(--gold); color: #141414; font-size: .72rem; line-height: 19px; text-align: center; font-weight: 800; }
+  .tabbar .dot { position: absolute; top: 6px; left: calc(50% - 16px); width: 10px; height: 10px; border-radius: 50%; background: var(--danger); border: 2px solid var(--card); }
+  .tabbar [hidden] { display: none; }
+  .toast { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+  body[data-tab="drives"] #noticesBox, body[data-tab="drives"] #resBoard, body[data-tab="drives"] #resEmpty { display: none; }
+  body[data-tab="notices"] #appBox, body[data-tab="notices"] #myBox, body[data-tab="notices"] #drivesTab, body[data-tab="notices"] #resBoard, body[data-tab="notices"] #resEmpty { display: none; }
+  body[data-tab="results"] #appBox, body[data-tab="results"] #noticesBox, body[data-tab="results"] #drivesTab { display: none; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+  .fact { display: inline-flex; align-items: center; gap: 5px; background: var(--chip-bg); color: var(--chip-text); border-radius: 999px; padding: 5px 11px; font-size: .8rem; font-weight: 700; }
+  .refresh, .linkbtn, .linkbtn2 { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  .badge-new, .badge-reg, .badge-upd, .chip.br { font-size: .75rem; }
+  .btn.disabled, .btn[aria-disabled="true"] { color: var(--disabled-text); }
 </style>
 </head>
-<body>
+<body data-tab="drives">
+<a class="skip" href="#main">Skip to content</a>
 <header class="hero">
   <p class="l1">Gyan Ganga Group of Institutions</p>
   <h1>Placement <span>Notice Board</span></h1>
   <p class="l3" id="heroDate"></p>
 </header>
-<div class="wrap">
+<div class="wrap" id="main" tabindex="-1">
+
+  <div class="tsrow" role="group" aria-label="Text size"><span>Text size</span><button type="button" data-ts="0" aria-label="Normal text size" aria-pressed="true">A</button><button type="button" data-ts="1" aria-label="Large text size" aria-pressed="false">A+</button><button type="button" data-ts="2" aria-label="Extra large text size" aria-pressed="false">A++</button></div>
 
   <div id="appBox" class="appbox" hidden></div>
   <div id="myBox"></div>
@@ -311,6 +344,7 @@
   </div>
 
   <div id="resBoard"></div>
+  <div id="resEmpty" class="state" hidden></div>
 
   <footer>
     <p class="foot-line"><strong>Training &amp; Placement Cell</strong> &middot; Gyan Ganga Group of Institutions</p>
@@ -318,6 +352,11 @@
     <p class="foot-line" id="updated"></p>
   </footer>
 </div>
+<nav class="tabbar" aria-label="Sections"><div class="in">
+  <button type="button" id="tabDrives" data-t="drives" data-name="Drives" aria-current="true"><span class="ico" aria-hidden="true">&#127970;</span>Drives<span class="cnt" hidden></span><span class="dot" hidden></span></button>
+  <button type="button" id="tabNotices" data-t="notices" data-name="Notices"><span class="ico" aria-hidden="true">&#128226;</span>Notices<span class="cnt" hidden></span><span class="dot" hidden></span></button>
+  <button type="button" id="tabResults" data-t="results" data-name="My results"><span class="ico" aria-hidden="true">&#127942;</span>My results<span class="cnt" hidden></span><span class="dot" hidden></span></button>
+</div></nav>
 <div class="modal" id="instModal" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="instTitle">
     <button class="x" id="instClose" type="button" aria-label="Close">&times;</button>
@@ -372,12 +411,22 @@
         hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms)) + ' IST';
     } catch (e) { return new Date(ms).toString(); }
   }
-  function formatShort(ms) {
-    try {
-      return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short',
-        hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(ms));
-    } catch (e) { return new Date(ms).toString(); }
+  // "Today, 4:00 PM" / "Tomorrow, 10:30 AM" / "Fri 26 Dec, 4:00 PM" / "3 Mar, 9:00 AM" (India time)
+  var IST_MS = 19800000;
+  function dayIdx(ms) { return Math.floor((ms + IST_MS) / 86400000); }
+  function istFmt(ms, opts) { try { opts.timeZone = 'Asia/Kolkata'; return new Intl.DateTimeFormat('en-IN', opts).format(new Date(ms)); } catch (e) { return ''; } }
+  function formatRel(ms) {
+    if (!ms) return '';
+    var diff = dayIdx(ms) - dayIdx(nowMs());
+    var t = istFmt(ms, { hour: 'numeric', minute: '2-digit', hour12: true });
+    if (diff === 0) return 'Today, ' + t;
+    if (diff === 1) return 'Tomorrow, ' + t;
+    if (diff === -1) return 'Yesterday, ' + t;
+    if (diff > 1 && diff < 7) return istFmt(ms, { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + t;
+    var sameYear = new Date(ms + IST_MS).getUTCFullYear() === new Date(nowMs() + IST_MS).getUTCFullYear();
+    return istFmt(ms, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + t;
   }
+  function formatShort(ms) { return formatRel(ms) || new Date(ms).toString(); }
   function toast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
@@ -541,6 +590,26 @@
   // ---------- drive cards ----------
   function isUpdated(d) { return d.updatedAt && d.updatedAt > (d.postedAt || 0) + 60000 && nowMs() - d.updatedAt < 24 * 3600000; }
 
+  // At-a-glance chips. Package / location / mode show up automatically if the drive data ever carries them.
+  function factsRow(d) {
+    var row = el('div', 'facts');
+    function add(icon, text) {
+      var f = el('span', 'fact'); var i = el('span', '', icon); i.setAttribute('aria-hidden', 'true');
+      f.appendChild(i); f.appendChild(document.createTextNode(text)); row.appendChild(f);
+    }
+    var groups = d.eligible || (d.courses || []).map(function (c) { return { course: c, branches: [] }; });
+    if (!groups.length) { add('\ud83c\udf93', 'All courses'); add('\ud83d\udcda', 'All branches'); }
+    else {
+      add('\ud83c\udf93', groups.map(function (g) { return g.course; }).join(' \u00b7 '));
+      var anyAll = groups.some(function (g) { return !g.branches || !g.branches.length; }), seen = {}, n = 0;
+      groups.forEach(function (g) { (g.branches || []).forEach(function (b) { if (!seen[b]) { seen[b] = 1; n++; } }); });
+      add('\ud83d\udcda', anyAll ? 'All branches' : n + (n === 1 ? ' branch' : ' branches'));
+    }
+    if (d.package) add('\ud83d\udcb0', d.package);
+    if (d.location) add('\ud83d\udccd', d.location);
+    if (d.mode) add('\ud83d\udda5\ufe0f', d.mode);
+    return row;
+  }
   function driveCard(d) {
     var card = el('div', 'card');
     var top = el('div', 'card-top');
@@ -573,8 +642,11 @@
 
     if (d.note) body.appendChild(el('div', 'note', '\ud83d\udce2 ' + d.note));
 
+    body.appendChild(factsRow(d));
     var dl = el('div', 'deadline');
-    dl.appendChild(el('div', 'when', d.closesAt ? 'Last date: ' + formatWhen(d.closesAt) : 'Last date: not announced yet'));
+    var whenEl = el('div', 'when', d.closesAt ? 'Last date: ' + formatRel(d.closesAt) : 'Last date: not announced yet');
+    if (d.closesAt) whenEl.title = formatWhen(d.closesAt);
+    dl.appendChild(whenEl);
     body.appendChild(dl);
     if (d.updatedAt && d.updatedAt > (d.postedAt || 0) + 60000) body.appendChild(el('div', 'updated-at', 'Updated ' + formatShort(d.updatedAt)));
 
@@ -752,6 +824,7 @@
   function noticeCard(n) {
     var c = el('div', 'notice' + (n.pinned ? ' pinned' : ''));
     c.setAttribute('data-key', 'n:' + n.id);
+    c.setAttribute('data-nid', n.id);
     var h = el('div', 'notice-h');
     h.appendChild(el('h3', '', (n.pinned ? '\ud83d\udccc ' : '') + n.title));
     if (nowMs() - (n.postedAt || 0) < 24 * 3600000) h.appendChild(el('span', 'badge-new', 'NEW'));
@@ -774,9 +847,11 @@
     var now = nowMs();
     var live = notices.concat(myNotices).filter(function (n) { return !(n.expiresAt > 0 && n.expiresAt < now); })
       .sort(function (a, b) { return ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((b.updatedAt || 0) - (a.updatedAt || 0)); });
-    if (!live.length) return;
+    liveNotices = live; liveNoticeCount = live.length;
+    latestNoticeAt = live.reduce(function (m, n) { return Math.max(m, n.updatedAt || n.postedAt || 0); }, 0);
+    if (!live.length) { noticesBox.appendChild(el('div', 'state', 'No notices right now. New announcements from the T&P Cell will appear here.')); updateTabs(); return; }
     noticesBox.appendChild(el('h2', 'section', 'Notices'));
-    var limit = noticesAll ? live.length : 3;
+    var limit = live.length;
     live.slice(0, limit).forEach(function (n) { noticesBox.appendChild(noticeCard(n)); });
     if (live.length > limit) {
       var more = el('button', 'refresh', 'Show ' + (live.length - limit) + ' more notice' + (live.length - limit === 1 ? '' : 's'));
@@ -788,7 +863,7 @@
       less.onclick = function () { noticesAll = false; renderNotices(); };
       noticesBox.appendChild(less);
     }
-    var dr = el('h2', 'section', 'Drives'); noticesBox.appendChild(dr);
+    updateTabs(); trackNoticesSeen();
   }
 
   function render() {
@@ -868,17 +943,18 @@
   }
 
   // Results of a company that has no card on the board any more (its drive is older than the cards shown) still get shown, below the drives.
-  function renderResults() {
+  function renderResults() { renderResults0(); updateTabs(); }
+  function renderResults0() {
     var cards = boardEl.querySelectorAll('.card');
     var shown = {};
     for (var i = 0; i < cards.length; i++) { if (cards[i]._drive) { shown[normCo(cards[i]._drive.name)] = true; fillResultSlot(cards[i]); } }
     resBoard.innerHTML = '';
     if (!signedIn()) return;
     var groups = resultGroups();
-    var rest = Object.keys(groups).filter(function (k) { return !shown[k]; }).map(function (k) { return groups[k]; })
+    var rest = Object.keys(groups).map(function (k) { return groups[k]; })
       .sort(function (a, b) { return b.latest.updatedAt - a.latest.updatedAt; });
     if (!rest.length) return;
-    resBoard.appendChild(el('h2', 'section', 'Earlier results'));
+    resBoard.appendChild(el('h2', 'section', 'Your results'));
     rest.forEach(function (g) {
       var card = el('div', 'rc');
       var top = el('div', 'rc-top');
@@ -1374,6 +1450,69 @@
   setInterval(function () { if (!document.hidden) load(); }, REFRESH_MS);   // pick up anything the T&P Cell posted or changed
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { clearBadge(); if (loadedOnce) load(); } });
 
+  // ---------- v2: tabs (Drives / Notices / My results) ----------
+  var TABS = ['drives', 'notices', 'results'], curTab = 'drives', liveNotices = [], liveNoticeCount = 0, latestNoticeAt = 0;
+  var LS_TAB = 'nb_tab', LS_NSEEN_AT = 'nb_notice_seen_at', LS_RSEEN_AT = 'nb_result_seen_at', LS_TS = 'nb_ts';
+  function setCount(id, n, dot) {
+    var b = document.getElementById(id); if (!b) return;
+    var c = b.querySelector('.cnt'), d = b.querySelector('.dot');
+    c.textContent = n > 99 ? '99+' : String(n); c.hidden = !n; d.hidden = !dot;
+    b.setAttribute('aria-label', b.getAttribute('data-name') + (n ? ', ' + n : '') + (dot ? ', something new' : ''));
+  }
+  function updateTabs() {
+    var now = nowMs(), openN = drives.filter(function (d) { return !(d.closesAt > 0 && d.closesAt <= now); }).length;
+    var groups = signedIn() ? Object.keys(resultGroups()).map(function (k) { return resultGroups()[k]; }) : [];
+    var newestRes = groups.reduce(function (m, g) { return Math.max(m, g.latest.updatedAt || 0); }, 0);
+    setCount('tabDrives', openN, false);
+    setCount('tabNotices', liveNoticeCount, curTab !== 'notices' && latestNoticeAt > (Number(lsStr(LS_NSEEN_AT)) || 0));
+    setCount('tabResults', groups.length, curTab !== 'results' && newestRes > (Number(lsStr(LS_RSEEN_AT)) || 0));
+    var re = document.getElementById('resEmpty');
+    if (re) {
+      re.hidden = resBoard.childElementCount > 0;
+      re.textContent = signedIn() ? 'No results for you yet. When a shortlist or round result is published for you, it will appear here.' : 'Sign in above to see your results.';
+    }
+  }
+  function setTab(t, fromHash) {
+    if (TABS.indexOf(t) < 0) t = 'drives';
+    curTab = t; document.body.setAttribute('data-tab', t);
+    Array.prototype.forEach.call(document.querySelectorAll('.tabbar button'), function (b) {
+      if (b.getAttribute('data-t') === t) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    });
+    lsPut(LS_TAB, t);
+    if (!fromHash) { try { history.replaceState(null, '', '#' + t); } catch (e) {} }
+    if (t === 'notices') { lsPut(LS_NSEEN_AT, String(Math.max(latestNoticeAt, nowMs()))); trackNoticesSeen(); }
+    if (t === 'results') lsPut(LS_RSEEN_AT, String(nowMs()));
+    updateTabs();
+    if (!fromHash) { window.scrollTo(0, 0); }
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.tabbar button'), function (b) { b.onclick = function () { setTab(b.getAttribute('data-t')); }; });
+  window.addEventListener('hashchange', function () { var h = (location.hash || '').replace('#', ''); if (TABS.indexOf(h) >= 0 && h !== curTab) setTab(h, true); });
+
+  // ---------- v2: text size (saved on this phone) ----------
+  function applyTextSize(n) {
+    n = Number(n) || 0; if (n < 0 || n > 2) n = 0;
+    document.documentElement.setAttribute('data-ts', String(n)); lsPut(LS_TS, String(n));
+    Array.prototype.forEach.call(document.querySelectorAll('.tsrow button'), function (b) { b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-ts')) === n)); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.tsrow button'), function (b) { b.onclick = function () { applyTextSize(b.getAttribute('data-ts')); }; });
+  applyTextSize(lsStr(LS_TS));
+
+  // ---------- v2: tell the T&P Cell which notices a signed-in student has actually had on screen ----------
+  function trackNoticesSeen() {
+    if (curTab !== 'notices' || document.hidden || !signedIn() || !liveNotices.length) return;
+    var fresh = liveNotices.filter(function (n) { return n.id && !lsStr('nbnseen_' + n.id + '_' + (n.updatedAt || 0)); });
+    if (!fresh.length) return;
+    var ids = fresh.slice(0, 30).map(function (n) { return n.id; });
+    fresh.slice(0, 30).forEach(function (n) { lsPut('nbnseen_' + n.id + '_' + (n.updatedAt || 0), '1'); });
+    try {
+      gs('recordNoticeSeen', lsStr(LS_ENROLL), lsStr(LS_TOKEN), ids).catch(function () {
+        fresh.slice(0, 30).forEach(function (n) { lsDel('nbnseen_' + n.id + '_' + (n.updatedAt || 0)); });
+      });
+    } catch (e) { fresh.forEach(function (n) { lsDel('nbnseen_' + n.id + '_' + (n.updatedAt || 0)); }); }
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) trackNoticesSeen(); });
+  (function () { var h = (location.hash || '').replace('#', ''); curTab = TABS.indexOf(h) >= 0 ? h : (TABS.indexOf(lsStr(LS_TAB)) >= 0 ? lsStr(LS_TAB) : 'drives'); document.body.setAttribute('data-tab', curTab); })();
+
   // Show what this device saw last time right away, then update it.
   (lsGet(LS_MY) || []).forEach(function (n) { myReg[normCo(n)] = true; });
   myList = (lsGet(LS_MY) || []).slice().sort();
@@ -1388,6 +1527,7 @@
     boardUpdatedEl.textContent = boardUpdatedAt ? 'Notice board last updated by the T&P Cell: ' + formatWhen(boardUpdatedAt) : '';
   }
   try { document.getElementById('heroDate').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) {}
+  setTab(curTab, true); updateTabs();
   load();
 })();
 </script>

@@ -15257,23 +15257,8 @@ function volunteerManager() {
       }
       return order.map(name => {
         const rounds = map[name].slice().sort((a, b) => this.liveRoundRank_(a) - this.liveRoundRank_(b));
-        return { Company_Name: name, rounds: rounds, remark: this.latestRemark_(name) };
+        return { Company_Name: name, rounds: rounds, remark: (rounds[0].Company_Remark || '').trim() };
       });
-    },
-    // Remark of the furthest round that has one. Read from the unfiltered list
-    // so a student search doesn't change it. Remarks are rich text, so they
-    // are reduced to plain text here.
-    latestRemark_(company) {
-      const list = this.live
-        .filter(r => r.Company_Name === company)
-        .sort((a, b) => this.liveRoundRank_(b) - this.liveRoundRank_(a));
-      for (const r of list) {
-        const html = String(r.Round_Remarks || '').replace(/<br\s*\/?>|<\/(p|div|li)>/gi, '$&\n');
-        const text = (new DOMParser().parseFromString(html, 'text/html').body.textContent || '')
-          .replace(/\n\s*\n+/g, '\n').trim();
-        if (text) return r.Round_Name + ': ' + text;
-      }
-      return '';
     },
     toggleLiveCompany(name) {
       this.expandedCompanies[name] = !this.expandedCompanies[name];

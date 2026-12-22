@@ -4118,19 +4118,22 @@
                       <template x-if="noticeResults.opensView.data">
                         <div>
                           <div class="flex items-center gap-2 flex-wrap">
+                            <button type="button" @click="noticeResults.opensView.tab = 'received'" :class="noticeResults.opensView.tab === 'received' ? 'bg-sky-100 text-sky-700 border-sky-200' : 'bg-white text-slate-600 border-slate-200'" class="text-xs border px-3 py-1 rounded-full">Received (<span x-text="(noticeResults.opensView.data.received || []).length"></span>)</button>
+                            <button type="button" @click="noticeResults.opensView.tab = 'notReceived'" :class="noticeResults.opensView.tab === 'notReceived' ? 'bg-sky-100 text-sky-700 border-sky-200' : 'bg-white text-slate-600 border-slate-200'" class="text-xs border px-3 py-1 rounded-full">Not received (<span x-text="(noticeResults.opensView.data.notReceived || []).length"></span>)</button>
                             <button type="button" @click="noticeResults.opensView.tab = 'notOpened'" :class="noticeResults.opensView.tab === 'notOpened' ? 'bg-red-100 text-red-700 border-red-200' : 'bg-white text-slate-600 border-slate-200'" class="text-xs border px-3 py-1 rounded-full">Not opened (<span x-text="noticeResults.opensView.data.notOpened.length"></span>)</button>
                             <button type="button" @click="noticeResults.opensView.tab = 'opened'" :class="noticeResults.opensView.tab === 'opened' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-white text-slate-600 border-slate-200'" class="text-xs border px-3 py-1 rounded-full">Opened (<span x-text="noticeResults.opensView.data.opened.length"></span>)</button>
                             <button type="button" x-show="noticeResults.opensView.data.notOpened.length && !noticeLinkClosed(p)" @click="remindNotOpened(p)" :disabled="noticeResults.reminding === p.id" class="ml-auto text-xs border border-amber-300 text-amber-700 bg-white px-3 py-1 rounded-full disabled:opacity-50">Remind these <span x-text="noticeResults.opensView.data.notOpened.length"></span></button>
                             <button type="button" @click="downloadNoticeOpensCsv()" class="text-xs border border-slate-200 bg-white px-3 py-1 rounded-full">Download CSV</button>
                           </div>
+                          <p class="text-xs text-slate-500 mt-2" x-text="'Notifications turned on: ' + (noticeResults.opensView.data.alertsOn || 0) + ' of ' + noticeResults.opensView.data.total + ' students'"></p>
                           <div class="mt-2 max-h-64 overflow-y-auto">
-                            <template x-for="r in (noticeResults.opensView.tab === 'opened' ? noticeResults.opensView.data.opened : noticeResults.opensView.data.notOpened)" :key="'ov-' + r.enr">
+                            <template x-for="r in (noticeResults.opensView.data[noticeResults.opensView.tab] || [])" :key="'ov-' + r.enr">
                               <div class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100">
                                 <span class="break-words"><span x-text="r.name"></span> <span class="text-slate-400" x-text="'(' + r.enr + ')'"></span> <span class="text-slate-400" x-text="r.branch"></span> <span x-show="r.group" class="ml-1 text-[10px] font-semibold px-1.5 py-0.5 rounded" :class="r.group === 'Rejected' ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'" x-text="r.group"></span></span>
-                                <span x-show="noticeResults.opensView.tab === 'opened'" class="text-slate-400 flex-shrink-0" x-text="noticeWhen(r.first)"></span>
+                                <span class="text-slate-400 flex-shrink-0" x-text="noticeResults.opensView.tab === 'opened' ? noticeWhen(r.first) : (noticeResults.opensView.tab === 'received' ? noticeWhen(r.receivedAt) : (r.alertsOn ? '' : 'Alerts off'))"></span>
                               </div>
                             </template>
-                            <p x-show="!(noticeResults.opensView.tab === 'opened' ? noticeResults.opensView.data.opened : noticeResults.opensView.data.notOpened).length" class="text-xs text-slate-400 py-2">Nobody here.</p>
+                            <p x-show="!(noticeResults.opensView.data[noticeResults.opensView.tab] || []).length" class="text-xs text-slate-400 py-2">Nobody here.</p>
                           </div>
                         </div>
                       </template>
@@ -4264,30 +4267,6 @@
               </label>
             </div>
             <p class="text-xs text-slate-400 mt-2">Accepted formats: PDF, PPT/PPTX, DOC/DOCX</p>
-          </div>
-
-          <!-- Three Job Descriptions -->
-          <div class="bg-white border border-slate-200 border-l-4 border-l-amber-400 rounded-2xl shadow-sm p-6 mb-6">
-            <h3 class="brand-heading text-amber-700 mb-1">Job Descriptions (up to three)</h3>
-            <p class="text-xs text-slate-400 mb-3">All students see every uploaded file. The file name is shown as its heading, so name each file before uploading (for example, MBA 2026 Batch).</p>
-            <template x-for="n in [1, 2, 3]" :key="n">
-              <div class="border border-slate-200 rounded-xl p-4 mb-3">
-                <div class="flex items-center justify-between gap-3 flex-wrap mb-2">
-                  <div class="text-sm min-w-0">
-                    <span class="font-semibold text-slate-700" x-text="'JD ' + n"></span>
-                    <a x-show="jdSlot(n).url" :href="jdSlot(n).url" target="_blank" class="text-indigo-600 hover:underline ml-2 break-all" x-text="jdSlot(n).name || 'View file'"></a>
-                    <span x-show="!jdSlot(n).url" class="text-slate-400 ml-2">No file yet</span>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <label class="cursor-pointer text-sm font-medium border border-indigo-200 text-indigo-700 hover:bg-indigo-50 bg-white px-4 py-2 rounded-lg whitespace-nowrap">
-                      <span x-text="courseJdBusy === n ? 'Saving...' : (jdSlot(n).url ? 'Replace File' : 'Upload File')"></span>
-                      <input type="file" accept=".pdf,.ppt,.pptx,.doc,.docx" class="hidden" @change="uploadCourseJD(n, $event)" :disabled="courseJdBusy !== 0">
-                    </label>
-                    <button type="button" x-show="jdSlot(n).url" @click="removeCourseJD(n)" :disabled="courseJdBusy !== 0" class="text-red-700 bg-red-50 border border-red-200 rounded-full px-3 py-1.5 text-xs font-medium">Remove</button>
-                  </div>
-                </div>
-              </div>
-            </template>
           </div>
 
           <!-- Company Profile File: shown to students next to the Job Description on the registration form -->
@@ -4447,18 +4426,21 @@
                 <template x-if="noticeResults.opensView.data && noticeResults.opensView.id === (noticeResultFor(noticeResults.round) || {}).id">
                   <div class="mt-2">
                     <div class="flex items-center gap-2 flex-wrap">
+                      <button type="button" @click="noticeResults.opensView.tab = 'received'" :class="noticeResults.opensView.tab === 'received' ? 'bg-sky-100 text-sky-700 border-sky-200' : 'bg-white text-slate-600 border-slate-200'" class="text-xs border px-3 py-1 rounded-full">Received (<span x-text="(noticeResults.opensView.data.received || []).length"></span>)</button>
+                      <button type="button" @click="noticeResults.opensView.tab = 'notReceived'" :class="noticeResults.opensView.tab === 'notReceived' ? 'bg-sky-100 text-sky-700 border-sky-200' : 'bg-white text-slate-600 border-slate-200'" class="text-xs border px-3 py-1 rounded-full">Not received (<span x-text="(noticeResults.opensView.data.notReceived || []).length"></span>)</button>
                       <button type="button" @click="noticeResults.opensView.tab = 'notOpened'" :class="noticeResults.opensView.tab === 'notOpened' ? 'bg-red-100 text-red-700 border-red-200' : 'bg-white text-slate-600 border-slate-200'" class="text-xs border px-3 py-1 rounded-full">Not seen (<span x-text="noticeResults.opensView.data.notOpened.length"></span>)</button>
                       <button type="button" @click="noticeResults.opensView.tab = 'opened'" :class="noticeResults.opensView.tab === 'opened' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-white text-slate-600 border-slate-200'" class="text-xs border px-3 py-1 rounded-full">Seen (<span x-text="noticeResults.opensView.data.opened.length"></span>)</button>
                       <button type="button" @click="downloadNoticeOpensCsv()" class="ml-auto text-xs border border-slate-200 bg-white px-3 py-1 rounded-full">Download CSV</button>
                     </div>
+                    <p class="text-xs text-slate-500 mt-2" x-text="'Notifications turned on: ' + (noticeResults.opensView.data.alertsOn || 0) + ' of ' + noticeResults.opensView.data.total + ' students'"></p>
                     <div class="mt-2 max-h-56 overflow-y-auto">
-                      <template x-for="r in (noticeResults.opensView.tab === 'opened' ? noticeResults.opensView.data.opened : noticeResults.opensView.data.notOpened)" :key="'mv-' + r.enr">
+                      <template x-for="r in (noticeResults.opensView.data[noticeResults.opensView.tab] || [])" :key="'mv-' + r.enr">
                         <div class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100">
                           <span class="break-words"><span x-text="r.name"></span> <span class="text-slate-400" x-text="'(' + r.enr + ')'"></span> <span class="text-slate-400" x-text="r.branch"></span> <span x-show="r.group" class="ml-1 text-[10px] font-semibold px-1.5 py-0.5 rounded" :class="r.group === 'Rejected' ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'" x-text="r.group"></span></span>
-                          <span x-show="noticeResults.opensView.tab === 'opened'" class="text-slate-400 flex-shrink-0" x-text="noticeWhen(r.first)"></span>
+                          <span class="text-slate-400 flex-shrink-0" x-text="noticeResults.opensView.tab === 'opened' ? noticeWhen(r.first) : (noticeResults.opensView.tab === 'received' ? noticeWhen(r.receivedAt) : (r.alertsOn ? '' : 'Alerts off'))"></span>
                         </div>
                       </template>
-                      <p x-show="!(noticeResults.opensView.tab === 'opened' ? noticeResults.opensView.data.opened : noticeResults.opensView.data.notOpened).length" class="text-xs text-slate-400 py-2">Nobody here.</p>
+                      <p x-show="!(noticeResults.opensView.data[noticeResults.opensView.tab] || []).length" class="text-xs text-slate-400 py-2">Nobody here.</p>
                     </div>
                   </div>
                 </template>
@@ -7382,7 +7364,6 @@ function app() {
     roundTypes: ['Online Test', 'Aptitude Test', 'Group Discussion', 'Technical Interview', 'HR Interview', 'Case Study'],
     studentForm: { _show: false, _isEdit: false, S_No: '', Enrollment_No: '', Student_Name: '', Reference_ID: '', Branch: '', College: '', Category: '', Email_ID: '' },
     jdUploading: false,
-    courseJdBusy: 0,
     profileUploading: false,
     offerLetterUploadingFor: null, // Enrollment_No currently uploading, or null
     askingForPhoto: false,
@@ -8477,7 +8458,7 @@ function app() {
         .withSuccessHandler(res => {
           this.notices.saving = false;
           if (res && res.success) {
-            const sent = res.pushed && res.pushed.sent ? ' · notified ' + res.pushed.sent + ' phone(s)' : '';
+            const sent = res.pushed ? ' · ' + this.pushNote_(res.pushed) : '';
             if (res.scheduledFor) this.showToast('Scheduled — goes live ' + this.noticeWhen(res.scheduledFor) + (f.notify ? ', phones are notified then' : ''));
             else this.showToast((res.isNew ? 'Notice posted' : 'Notice updated') + sent);
             this.resetNoticeForm();
@@ -10627,56 +10608,6 @@ function app() {
       };
       reader.readAsDataURL(file);
       event.target.value = '';
-    },
-
-    // ---------- Three Job Descriptions ----------
-    jdSlot(n) {
-      let list = [];
-      try { list = JSON.parse((this.detail.company && this.detail.company.Course_JDs_JSON) || '[]'); } catch (e) {}
-      const x = list.find(i => i.slot === n) || {};
-      return { url: x.url || '', name: x.name || '' };
-    },
-
-    courseJdCall_(n, fnName, args, doneText) {
-      const company = this.detail.company;
-      this.courseJdBusy = n;
-      google.script.run
-        .withSuccessHandler(res => {
-          this.courseJdBusy = 0;
-          if (res.success) {
-            company.Course_JDs_JSON = res.json;
-            this.showToast(doneText);
-            if (res.warning) this.showToast(res.warning, 'error');
-          } else {
-            this.showToast(res.message || 'Could not save', 'error');
-            this.loadCompanyDetail(company.Company_Name);
-          }
-        })
-        .withFailureHandler(err => {
-          this.courseJdBusy = 0;
-          this.showToast('Error: ' + err.message, 'error');
-          this.loadCompanyDetail(company.Company_Name);
-        })[fnName](...args);
-    },
-
-    uploadCourseJD(n, event) {
-      const file = event.target.files[0];
-      event.target.value = '';
-      if (!file) return;
-      if (file.size > 15 * 1024 * 1024) {
-        this.showToast('File is too large (max 15MB).', 'error');
-        return;
-      }
-      const name = this.detail.company.Company_Name;
-      const reader = new FileReader();
-      reader.onload = e => this.courseJdCall_(n, 'uploadJobDescription',
-        [name, e.target.result.split(',')[1], file.name, file.type, n], 'JD ' + n + ' uploaded');
-      reader.readAsDataURL(file);
-    },
-
-    removeCourseJD(n) {
-      if (!confirm('Remove JD ' + n + '? (The file itself will stay in Drive.)')) return;
-      this.courseJdCall_(n, 'removeJobDescription', [this.detail.company.Company_Name, n], 'JD ' + n + ' removed');
     },
 
     handleProfileUpload(event) {
@@ -13034,6 +12965,7 @@ function app() {
                 ? 'Published — ' + res.count + ' registered student' + (res.count === 1 ? '' : 's') + ' can now see it on the Notice Board.'
                 : 'Published — ' + res.count + ' student' + (res.count === 1 ? '' : 's') + ' are now on the Notice Board.');
             nr.statusOk = true;
+            if (res.pushed) nr.status += ' ' + this.pushNote_(res.pushed);
             if (res.reminderTimer === false) nr.status += ' (Automatic reminders are saved, but the timer could not be started \u2014 they still go out while someone has the Notice Board or this admin page open.)';
             this.showToast('Published to the Notice Board', 'success');
             nr.message = ''; nr.clearedMessage = ''; nr.notClearedMessage = '';
@@ -13052,6 +12984,14 @@ function app() {
           this.showToast(nr.status, 'error');
         })
         .publishRoundResultToNotice(this.adminToken, company, nr.round, nr.show, nr.message, notify, nr.clearedMessage || '', nr.notClearedMessage || '', nr.testMode ? (nr.testEnrollments || '') : '', nr.testStatus || 'cleared', nr.show === 'registered' ? (nr.linkUrl || '') : '', nr.show === 'registered' ? (nr.linkLabel || '') : '', nr.show === 'registered' && nr.linkOpensAt ? new Date(nr.linkOpensAt).getTime() : '', nr.show === 'registered' && nr.linkClosesAt ? new Date(nr.linkClosesAt).getTime() : '', nr.show === 'registered' ? { type: nr.audType, round: nr.audRound, branches: nr.audBranches } : null, nr.show === 'registered' ? this.remindObj(nr) : null, nr.show === 'registered' ? true : nr.includeRejected !== false);
+    },
+    pushNote_(p) {
+      if (!p) return '';
+      if (p.skipped) return 'No alert sent: ' + p.skipped + '.';
+      if (p.error) return 'Alert failed: ' + p.error;
+      let t = 'Alert sent to ' + (p.sent || 0) + ' phone(s).';
+      if (p.failed) t += ' ' + p.failed + ' failed: ' + ((p.errors || [])[0] || 'unknown reason');
+      return t;
     },
     republishNoticeResult(p) {
       this.noticeResults.round = p.round;
@@ -13219,9 +13159,9 @@ function app() {
       const d = this.noticeResults.opensView.data; if (!d) return;
       const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
       const fmt = ms => ms ? new Date(ms).toLocaleString('en-IN') : '';
-      const rows = [['Name', 'Enrollment No', 'Branch', 'Result', 'Opened', 'First opened', 'Last opened', 'Times opened']];
-      d.opened.forEach(r => rows.push([r.name, r.enr, r.branch, r.group || '', 'Yes', fmt(r.first), fmt(r.last), r.count]));
-      d.notOpened.forEach(r => rows.push([r.name, r.enr, r.branch, r.group || '', 'No', '', '', 0]));
+      const rows = [['Name', 'Enrollment No', 'Branch', 'Result', 'Received', 'Notifications on', 'Opened', 'First opened', 'Last opened', 'Times opened']];
+      d.opened.forEach(r => rows.push([r.name, r.enr, r.branch, r.group || '', fmt(r.receivedAt), r.alertsOn ? 'Yes' : 'No', 'Yes', fmt(r.first), fmt(r.last), r.count]));
+      d.notOpened.forEach(r => rows.push([r.name, r.enr, r.branch, r.group || '', r.receivedAt ? fmt(r.receivedAt) : 'No', r.alertsOn ? 'Yes' : 'No', 'No', '', '', 0]));
       const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = (d.round || 'test') + ' - who opened the link.csv';

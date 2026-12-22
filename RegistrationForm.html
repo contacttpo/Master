@@ -1329,13 +1329,22 @@
   // ---- Course-wise JDs: the student picks a course and sees only that course's JD ----
   function hasCourseJds_(cfg) { return !!(cfg && cfg.courseJds && cfg.courseJds.length); }
   const BATCH_OPTIONS = ['2026', '2027', '2028', '2029'];
-  function courseJdUrl_(course) {
+  // All JDs that fit this course and the chosen batch. An unticked course or batch means "all";
+  // the most specific match wins, and the general JD is used only when nothing fits.
+  function courseJdUrls_(course) {
     const name = course === 'Engineering' ? 'B.Tech' : course;
     const batch = document.getElementById('gateBatch').value;
-    const forCourse = (formConfig.courseJds || []).filter(j => j.courses.indexOf(name) !== -1);
-    // A JD naming this batch wins over one meant for all batches.
-    const hit = forCourse.find(j => (j.batches || []).indexOf(batch) !== -1) || forCourse.find(j => !(j.batches || []).length);
-    return hit ? hit.url : (formConfig.jdFileUrl || '');
+    let best = -1, urls = [];
+    (formConfig.courseJds || []).forEach(j => {
+      const courses = j.courses || [], batches = j.batches || [];
+      if (courses.length && courses.indexOf(name) === -1) return;
+      if (batches.length && batches.indexOf(batch) === -1) return;
+      const score = (courses.length ? 2 : 0) + (batches.length ? 1 : 0);
+      if (score > best) { best = score; urls = []; }
+      if (score === best) urls.push(j.url);
+    });
+    if (!urls.length && formConfig.jdFileUrl) urls = [formConfig.jdFileUrl];
+    return urls;
   }
   function setupGateCourse_() {
     if (!hasCourseJds_(formConfig)) return;
@@ -1347,8 +1356,9 @@
   }
   function showCourseJd_() {
     const course = document.getElementById('gateCourse').value;
-    const jdUrl = courseJdUrl_(course);
-    const docs = driveDocs_(Object.assign({}, formConfig, { jdFileUrl: jdUrl }));
+    const urls = courseJdUrls_(course);
+    const docs = driveDocs_(Object.assign({}, formConfig, { jdFileUrl: '' }));
+    urls.forEach((url, i) => docs.push({ label: 'Job Description' + (urls.length > 1 ? ' ' + (i + 1) : ''), icon: '📄', url: url }));
     if (!docs.length) { goToForm_(); return; }
     showJd_(docs);
   }
@@ -1373,7 +1383,7 @@
       link.style.display = 'block';
       field.parentNode.appendChild(link);
     }
-    const url = field.value ? courseJdUrl_(field.value) : '';
+    const url = field.value ? (courseJdUrls_(field.value)[0] || '') : '';
     link.classList.toggle('hidden', !url);
     if (url) { link.href = url; link.textContent = 'Open the Job Description for ' + field.value; }
   }

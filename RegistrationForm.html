@@ -158,7 +158,6 @@
   .test-btn.disabled { background: #cbd5e1; color: #64748b; cursor: not-allowed; pointer-events: none; }
   .test-note { margin-top: 8px; font-size: 12px; color: #475569; text-align: center; }
   .lookup-box { margin-top: 18px; padding-top: 14px; border-top: 1px dashed #cbd5e1; text-align: left; }
-  #gateCourseWrap select { margin-bottom: 12px; }
 </style>
 <style id="polish-theme">
   /* POLISH — consistent text rendering, touch feel and keyboard focus. Delete this block to revert. */
@@ -414,12 +413,6 @@
         <input id="gateEnrollment" name="gateEnrollment" type="text" inputmode="text" autocomplete="off"
                autocapitalize="characters" placeholder="e.g. 21CS1234" required>
         <div class="field-hint">No spaces allowed. We'll check your eligibility for this drive before showing the rest of the form.</div>
-        <div id="gateCourseWrap" class="hidden">
-          <label for="gateCourse">Course</label>
-          <select id="gateCourse"></select>
-          <label for="gateBatch">Batch (passing year)</label>
-          <select id="gateBatch"></select>
-        </div>
         <div class="err" id="gateErr" style="display:none;"></div>
         <button type="submit" id="gateSubmitBtn">Continue</button>
       </form>
@@ -747,7 +740,6 @@
           document.body.appendChild(d);
         }
         populateCompanyHeader(res);
-        setupGateCourse_();
         show('enrollmentGate');
         if (res.closesAt) startCountdown(res.closesAt);
       })
@@ -1272,11 +1264,6 @@
       gateErr.style.display = 'block';
       return;
     }
-    if (hasCourseJds_(formConfig) && (!document.getElementById('gateCourse').value || !document.getElementById('gateBatch').value)) {
-      gateErr.textContent = 'Select your course and batch.';
-      gateErr.style.display = 'block';
-      return;
-    }
     gateSubmitBtn.disabled = true;
     gateSubmitBtn.textContent = 'Checking…';
     google.script.run
@@ -1304,8 +1291,7 @@
         checkedEnrollment = enrollment;
         document.getElementById('enrollment').value = enrollment;
         const docs_ = driveDocs_(formConfig);
-        if (hasCourseJds_(formConfig)) showCourseJd_();
-        else if (docs_.length) showJd_(docs_);
+        if (docs_.length) showJd_(docs_);
         else renderForm(formConfig);
       })
       .withFailureHandler(err => {
@@ -1323,72 +1309,12 @@
     const docs = [];
     const prof = cfg && (cfg.profileFileUrl || cfg.companyProfileUrl);
     if (prof) docs.push({ label: 'Company Profile', icon: '🏢', url: prof });
-    if (cfg && cfg.jdFileUrl) docs.push({ label: 'Job Description', icon: '📄', url: cfg.jdFileUrl });
+    // Every uploaded JD is shown to every student, headed by its file name.
+    const heading = (name, fallback) => String(name || '').replace(/\.(pdf|pptx?|docx?)$/i, '') || fallback;
+    if (cfg && cfg.jdFileUrl) docs.push({ label: heading(cfg.jdFileName, 'Job Description'), icon: '📄', url: cfg.jdFileUrl });
+    ((cfg && cfg.courseJds) || []).forEach((j, i) => docs.push({ label: heading(j.name, 'Job Description ' + (i + 1)), icon: '📄', url: j.url }));
     return docs;
   }
-  // ---- Course-wise JDs: the student picks a course and sees only that course's JD ----
-  function hasCourseJds_(cfg) { return !!(cfg && cfg.courseJds && cfg.courseJds.length); }
-  const BATCH_OPTIONS = ['2026', '2027', '2028', '2029'];
-  // All JDs that fit this course and the chosen batch. An unticked course or batch means "all";
-  // the most specific match wins, and the general JD is used only when nothing fits.
-  function courseJdUrls_(course) {
-    const name = course === 'Engineering' ? 'B.Tech' : course;
-    const batch = document.getElementById('gateBatch').value;
-    let best = -1, urls = [];
-    (formConfig.courseJds || []).forEach(j => {
-      const courses = j.courses || [], batches = j.batches || [];
-      if (courses.length && courses.indexOf(name) === -1) return;
-      if (batches.length && batches.indexOf(batch) === -1) return;
-      const score = (courses.length ? 2 : 0) + (batches.length ? 1 : 0);
-      if (score > best) { best = score; urls = []; }
-      if (score === best) urls.push(j.url);
-    });
-    if (!urls.length && formConfig.jdFileUrl) urls = [formConfig.jdFileUrl];
-    return urls;
-  }
-  function setupGateCourse_() {
-    if (!hasCourseJds_(formConfig)) return;
-    const course = document.getElementById('gateCourse');
-    fillSelectOptions_(course, 'Select your course', formConfig.courseOptions);
-    Array.from(course.options).forEach(o => { if (o.value === 'Management') o.textContent = 'MBA (Management)'; });
-    fillSelectOptions_(document.getElementById('gateBatch'), 'Select your batch', BATCH_OPTIONS);
-    document.getElementById('gateCourseWrap').classList.remove('hidden');
-  }
-  function showCourseJd_() {
-    const course = document.getElementById('gateCourse').value;
-    const urls = courseJdUrls_(course);
-    const docs = driveDocs_(Object.assign({}, formConfig, { jdFileUrl: '' }));
-    urls.forEach((url, i) => docs.push({ label: 'Job Description' + (urls.length > 1 ? ' ' + (i + 1) : ''), icon: '📄', url: url }));
-    if (!docs.length) { goToForm_(); return; }
-    showJd_(docs);
-  }
-  function goToForm_() {
-    renderForm(formConfig);
-    // Carry the course chosen on the first step into the form.
-    const field = document.getElementById('f_Course');
-    if (hasCourseJds_(formConfig) && field) {
-      field.value = document.getElementById('gateCourse').value;
-      field.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-    window.scrollTo(0, 0);
-  }
-  // If the course is changed on the form itself, keep a link to the matching JD under the Course field.
-  function showCourseJdLink_() {
-    const field = document.getElementById('f_Course');
-    if (!field || !hasCourseJds_(formConfig)) return;
-    let link = document.getElementById('courseJdLink');
-    if (!link) {
-      link = document.createElement('a');
-      link.id = 'courseJdLink'; link.className = 'field-hint'; link.target = '_blank'; link.rel = 'noopener';
-      link.style.display = 'block';
-      field.parentNode.appendChild(link);
-    }
-    const url = field.value ? (courseJdUrls_(field.value)[0] || '') : '';
-    link.classList.toggle('hidden', !url);
-    if (url) { link.href = url; link.textContent = 'Open the Job Description for ' + field.value; }
-  }
-  document.addEventListener('change', function (e) { if (e.target.id === 'f_Course') showCourseJdLink_(); });
-
   // Google Drive links can be shown inside the page through their /preview form; other links get a button.
   function jdPreviewUrl_(url) {
     const m = String(url).match(/drive\.google\.com\/file\/d\/([^\/?#]+)/);
@@ -1421,12 +1347,15 @@
       }
       list.appendChild(block);
     });
-    document.getElementById('docsTitle').textContent = docs.map(d => d.label).join(' & ');
-    document.getElementById('docsIntro').textContent = 'Please read the ' + docs.map(d => d.label.toLowerCase()).join(' and the ') + ' for this drive before you fill in the form.';
+    document.getElementById('docsTitle').textContent = 'Drive documents';
+    document.getElementById('docsIntro').textContent = 'Please read the document that applies to your batch before you fill in the form.';
     show('jdState');
     window.scrollTo(0, 0);
   }
-  document.getElementById('jdNextBtn').addEventListener('click', goToForm_);
+  document.getElementById('jdNextBtn').addEventListener('click', function () {
+    renderForm(formConfig);
+    window.scrollTo(0, 0);
+  });
   document.getElementById('jdBack').addEventListener('click', function (e) {
     e.preventDefault();
     gateEnrollmentInput.value = checkedEnrollment;

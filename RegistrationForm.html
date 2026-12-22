@@ -158,6 +158,8 @@
   .test-btn.disabled { background: #cbd5e1; color: #64748b; cursor: not-allowed; pointer-events: none; }
   .test-note { margin-top: 8px; font-size: 12px; color: #475569; text-align: center; }
   .lookup-box { margin-top: 18px; padding-top: 14px; border-top: 1px dashed #cbd5e1; text-align: left; }
+  #jdCourseWrap { margin-bottom: 14px; }
+  #jdNextBtn:disabled { opacity: .5; cursor: not-allowed; }
 </style>
 <style id="polish-theme">
   /* POLISH — consistent text rendering, touch feel and keyboard focus. Delete this block to revert. */
@@ -421,6 +423,10 @@
     <div id="jdState" class="hidden">
       <div class="section-label" style="margin-top:4px;" id="docsTitle">Job Description</div>
       <p class="sub" style="margin:0 0 12px;" id="docsIntro">Please read the job description for this drive before you fill in the form.</p>
+      <div id="jdCourseWrap" class="hidden">
+        <label for="jdCourse">Your course</label>
+        <select id="jdCourse"></select>
+      </div>
       <div id="docsList"></div>
       <button type="button" id="jdNextBtn" style="margin-top:18px;">Next &rarr; Fill the form</button>
       <div class="field-hint" style="margin-top:12px;"><a href="#" id="jdBack">Use a different enrollment number</a></div>
@@ -1291,7 +1297,8 @@
         checkedEnrollment = enrollment;
         document.getElementById('enrollment').value = enrollment;
         const docs_ = driveDocs_(formConfig);
-        if (docs_.length) showJd_(docs_);
+        if (hasCourseJds_(formConfig)) showCourseJd_();
+        else if (docs_.length) showJd_(docs_);
         else renderForm(formConfig);
       })
       .withFailureHandler(err => {
@@ -1312,6 +1319,52 @@
     if (cfg && cfg.jdFileUrl) docs.push({ label: 'Job Description', icon: '📄', url: cfg.jdFileUrl });
     return docs;
   }
+  // ---- Course-wise JDs: the student picks a course and sees only that course's JD ----
+  function hasCourseJds_(cfg) { return !!(cfg && cfg.courseJds && cfg.courseJds.length); }
+  function courseJdUrl_(course) {
+    const name = course === 'Engineering' ? 'B.Tech' : course;
+    const hit = (formConfig.courseJds || []).find(j => j.courses.indexOf(name) !== -1);
+    return hit ? hit.url : (formConfig.jdFileUrl || '');
+  }
+  function showCourseJd_() {
+    const select = document.getElementById('jdCourse');
+    const previous = select.value;
+    const options = formConfig.courseOptions || [];
+    fillSelectOptions_(select, 'Select your course', options);
+    if (options.indexOf(previous) !== -1) select.value = previous;
+    else if (options.length === 1) select.value = options[0];
+    document.getElementById('jdCourseWrap').classList.remove('hidden');
+    renderCourseDocs_();
+  }
+  function renderCourseDocs_() {
+    const course = document.getElementById('jdCourse').value;
+    const jdUrl = course ? courseJdUrl_(course) : '';
+    showJd_(driveDocs_(Object.assign({}, formConfig, { jdFileUrl: jdUrl })));
+    document.getElementById('jdNextBtn').disabled = !course;
+    document.getElementById('docsTitle').textContent = 'Job Description';
+    document.getElementById('docsIntro').textContent = !course
+      ? 'Select your course to see the job description for it.'
+      : (jdUrl ? 'Please read the job description for ' + course + ' before you fill in the form.'
+               : 'No separate job description has been added for ' + course + '. You can continue to the form.');
+  }
+  document.getElementById('jdCourse').addEventListener('change', renderCourseDocs_);
+  // If the course is changed on the form itself, keep a link to the matching JD under the Course field.
+  function showCourseJdLink_() {
+    const field = document.getElementById('f_Course');
+    if (!field || !hasCourseJds_(formConfig)) return;
+    let link = document.getElementById('courseJdLink');
+    if (!link) {
+      link = document.createElement('a');
+      link.id = 'courseJdLink'; link.className = 'field-hint'; link.target = '_blank'; link.rel = 'noopener';
+      link.style.display = 'block';
+      field.parentNode.appendChild(link);
+    }
+    const url = field.value ? courseJdUrl_(field.value) : '';
+    link.classList.toggle('hidden', !url);
+    if (url) { link.href = url; link.textContent = 'Open the Job Description for ' + field.value; }
+  }
+  document.addEventListener('change', function (e) { if (e.target.id === 'f_Course') showCourseJdLink_(); });
+
   // Google Drive links can be shown inside the page through their /preview form; other links get a button.
   function jdPreviewUrl_(url) {
     const m = String(url).match(/drive\.google\.com\/file\/d\/([^\/?#]+)/);
@@ -1351,6 +1404,12 @@
   }
   document.getElementById('jdNextBtn').addEventListener('click', function () {
     renderForm(formConfig);
+    // Carry the course chosen on the JD page into the form.
+    const field = document.getElementById('f_Course');
+    if (hasCourseJds_(formConfig) && field) {
+      field.value = document.getElementById('jdCourse').value;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     window.scrollTo(0, 0);
   });
   document.getElementById('jdBack').addEventListener('click', function (e) {

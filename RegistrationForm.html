@@ -158,6 +158,11 @@
   .test-btn.disabled { background: #cbd5e1; color: #64748b; cursor: not-allowed; pointer-events: none; }
   .test-note { margin-top: 8px; font-size: 12px; color: #475569; text-align: center; }
   .lookup-box { margin-top: 18px; padding-top: 14px; border-top: 1px dashed #cbd5e1; text-align: left; }
+  #gateDocs { margin: 0 0 18px; }
+  .gate-doc { border: 1px solid var(--t-border, #f6cfae); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+  .gate-doc summary { cursor: pointer; font-weight: 700; color: var(--t-primary-dark, #9c470e); overflow-wrap: anywhere; }
+  .gate-doc .doc-open { display: inline-block; margin: 10px 0 8px; }
+  .gate-doc .doc-frame { width: 100%; }
 </style>
 <style id="polish-theme">
   /* POLISH — consistent text rendering, touch feel and keyboard focus. Delete this block to revert. */
@@ -408,6 +413,7 @@
     </div>
 
     <div id="enrollmentGate" class="hidden">
+      <div id="gateDocs" class="hidden"></div>
       <form id="enrollmentGateForm">
         <label for="gateEnrollment">Enrollment Number <span class="req">*</span></label>
         <input id="gateEnrollment" name="gateEnrollment" type="text" inputmode="text" autocomplete="off"
@@ -740,6 +746,7 @@
           document.body.appendChild(d);
         }
         populateCompanyHeader(res);
+        showGateDocs_(res);
         show('enrollmentGate');
         if (res.closesAt) startCountdown(res.closesAt);
       })
@@ -1290,9 +1297,8 @@
         }
         checkedEnrollment = enrollment;
         document.getElementById('enrollment').value = enrollment;
-        const docs_ = driveDocs_(formConfig);
-        if (docs_.length) showJd_(docs_);
-        else renderForm(formConfig);
+        renderForm(formConfig);
+        window.scrollTo(0, 0);
       })
       .withFailureHandler(err => {
         gateSubmitBtn.disabled = false;
@@ -1320,48 +1326,35 @@
     const m = String(url).match(/drive\.google\.com\/file\/d\/([^\/?#]+)/);
     return m ? 'https://drive.google.com/file/d/' + m[1] + '/preview' : '';
   }
-  // Every document is shown opened, one under the other (Company Profile first, then Job Description).
-  function showJd_(docs) {
-    const list = document.getElementById('docsList');
-    list.innerHTML = '';
+  // All documents are listed on the first page under their file names; tapping a heading opens it there.
+  function showGateDocs_(cfg) {
+    const box = document.getElementById('gateDocs');
+    const docs = driveDocs_(cfg);
+    box.innerHTML = '';
+    box.classList.toggle('hidden', !docs.length);
     docs.forEach(d => {
-      const block = document.createElement('div');
-      block.className = 'doc-block';
-      const head = document.createElement('div');
-      head.className = 'doc-head';
-      const h = document.createElement('h3');
-      h.textContent = d.icon + ' ' + d.label;
-      const a = document.createElement('a');
-      a.className = 'doc-open'; a.href = d.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open in new tab \u2197';
-      head.appendChild(h); head.appendChild(a);
-      block.appendChild(head);
+      const item = document.createElement('details');
+      item.className = 'gate-doc';
+      const head = document.createElement('summary');
+      head.textContent = d.icon + ' ' + d.label;
+      item.appendChild(head);
+      const link = document.createElement('a');
+      link.className = 'doc-open'; link.href = d.url; link.target = '_blank'; link.rel = 'noopener';
+      link.textContent = 'Open in new tab \u2197';
+      item.appendChild(link);
       const pv = jdPreviewUrl_(d.url);
       if (pv) {
-        const f = document.createElement('iframe');
-        f.className = 'doc-frame'; f.title = d.label; f.loading = 'lazy'; f.setAttribute('allow', 'fullscreen'); f.src = pv;
-        block.appendChild(f);
-      } else {
-        const b = document.createElement('a');
-        b.className = 'jd-open'; b.href = d.url; b.target = '_blank'; b.rel = 'noopener'; b.textContent = 'Open ' + d.label + ' \u2197';
-        block.appendChild(b);
+        // Load the preview only when the student opens it, so the page stays quick.
+        item.addEventListener('toggle', function () {
+          if (!item.open || item.querySelector('iframe')) return;
+          const f = document.createElement('iframe');
+          f.className = 'doc-frame'; f.title = d.label; f.setAttribute('allow', 'fullscreen'); f.src = pv;
+          item.appendChild(f);
+        });
       }
-      list.appendChild(block);
+      box.appendChild(item);
     });
-    document.getElementById('docsTitle').textContent = 'Drive documents';
-    document.getElementById('docsIntro').textContent = 'Please read the document that applies to your batch before you fill in the form.';
-    show('jdState');
-    window.scrollTo(0, 0);
   }
-  document.getElementById('jdNextBtn').addEventListener('click', function () {
-    renderForm(formConfig);
-    window.scrollTo(0, 0);
-  });
-  document.getElementById('jdBack').addEventListener('click', function (e) {
-    e.preventDefault();
-    gateEnrollmentInput.value = checkedEnrollment;
-    gateErr.style.display = 'none';
-    show('enrollmentGate');
-  });
 
   // "Not you?" — sends the student back to re-enter and re-check a
   // different enrollment number, prefilled with whatever passed last time

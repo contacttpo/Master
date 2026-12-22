@@ -4269,7 +4269,7 @@
           <!-- Course-wise Job Descriptions -->
           <div class="bg-white border border-slate-200 border-l-4 border-l-amber-400 rounded-2xl shadow-sm p-6 mb-6">
             <h3 class="brand-heading text-amber-700 mb-1">Course-wise Job Descriptions</h3>
-            <p class="text-xs text-slate-400 mb-3">Tick the courses for each JD and upload its file. Students see only the JD for their course. Courses not ticked anywhere see the general Job Description above.</p>
+            <p class="text-xs text-slate-400 mb-3">Tick the course and batch for each JD and upload its file. No batch ticked means all batches. For MBA, tick Management. For Under Graduate, tick B.Tech and the other UG courses. Students not covered here see the general Job Description above.</p>
             <template x-for="n in [1, 2, 3]" :key="n">
               <div class="border border-slate-200 rounded-xl p-4 mb-3">
                 <div class="flex items-center justify-between gap-3 flex-wrap mb-2">
@@ -4285,6 +4285,15 @@
                     </label>
                     <button type="button" x-show="jdSlot(n).url" @click="removeCourseJD(n)" :disabled="courseJdBusy !== 0" class="text-red-700 bg-red-50 border border-red-200 rounded-full px-3 py-1.5 text-xs font-medium">Remove</button>
                   </div>
+                </div>
+                <div class="flex flex-wrap gap-x-4 gap-y-2 mb-2">
+                  <span class="text-sm font-medium text-slate-500">Batch</span>
+                  <template x-for="batch in jdBatchOptions" :key="batch">
+                    <label class="flex items-center gap-1.5 text-sm text-slate-600">
+                      <input type="checkbox" :checked="jdSlot(n).batches.includes(batch)" :disabled="courseJdBusy !== 0" @change="toggleJDBatch(n, batch, $event.target.checked)">
+                      <span x-text="batch"></span>
+                    </label>
+                  </template>
                 </div>
                 <div class="flex flex-wrap gap-x-4 gap-y-2">
                   <template x-for="course in regFormCourseOptions" :key="course">
@@ -7391,6 +7400,7 @@ function app() {
     studentForm: { _show: false, _isEdit: false, S_No: '', Enrollment_No: '', Student_Name: '', Reference_ID: '', Branch: '', College: '', Category: '', Email_ID: '' },
     jdUploading: false,
     courseJdBusy: 0,
+    jdBatchOptions: ['2026', '2027', '2028', '2029'],
     profileUploading: false,
     offerLetterUploadingFor: null, // Enrollment_No currently uploading, or null
     askingForPhoto: false,
@@ -10642,7 +10652,7 @@ function app() {
       let list = [];
       try { list = JSON.parse((this.detail.company && this.detail.company.Course_JDs_JSON) || '[]'); } catch (e) {}
       const x = list.find(i => i.slot === n) || {};
-      return { url: x.url || '', name: x.name || '', courses: x.courses || [] };
+      return { url: x.url || '', name: x.name || '', courses: x.courses || [], batches: x.batches || [] };
     },
 
     courseJdCall_(n, fnName, args, doneText) {
@@ -10670,7 +10680,13 @@ function app() {
     toggleJDCourse(n, course, on) {
       const courses = this.jdSlot(n).courses.filter(c => c !== course);
       if (on) courses.push(course);
-      this.courseJdCall_(n, 'uploadJobDescription', [this.detail.company.Company_Name, '', '', '', n, courses], 'Courses saved');
+      this.courseJdCall_(n, 'uploadJobDescription', [this.detail.company.Company_Name, '', '', '', n, courses, this.jdSlot(n).batches], 'Courses saved');
+    },
+
+    toggleJDBatch(n, batch, on) {
+      const batches = this.jdSlot(n).batches.filter(b => b !== batch);
+      if (on) batches.push(batch);
+      this.courseJdCall_(n, 'uploadJobDescription', [this.detail.company.Company_Name, '', '', '', n, this.jdSlot(n).courses, batches], 'Batches saved');
     },
 
     uploadCourseJD(n, event) {
@@ -10683,14 +10699,15 @@ function app() {
       }
       const name = this.detail.company.Company_Name;
       const courses = this.jdSlot(n).courses;
+      const batches = this.jdSlot(n).batches;
       const reader = new FileReader();
       reader.onload = e => this.courseJdCall_(n, 'uploadJobDescription',
-        [name, e.target.result.split(',')[1], file.name, file.type, n, courses], 'JD ' + n + ' uploaded');
+        [name, e.target.result.split(',')[1], file.name, file.type, n, courses, batches], 'JD ' + n + ' uploaded');
       reader.readAsDataURL(file);
     },
 
     removeCourseJD(n) {
-      if (!confirm('Remove JD ' + n + ' and its course ticks? (The file itself will stay in Drive.)')) return;
+      if (!confirm('Remove JD ' + n + ' and its course and batch ticks? (The file itself will stay in Drive.)')) return;
       this.courseJdCall_(n, 'removeJobDescription', [this.detail.company.Company_Name, n], 'JD ' + n + ' removed');
     },
 

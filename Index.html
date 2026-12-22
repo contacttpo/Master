@@ -920,8 +920,16 @@
           <div x-show="!liveFab.rows.length" class="py-8 text-center"><div class="mx-auto mb-2 w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400"><svg class="w-5 h-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 2a8 8 0 100 16 8 8 0 000-16zm.75 4.5v3.7l2.4 1.4a.75.75 0 11-.75 1.3l-2.8-1.6a.75.75 0 01-.35-.65V6.5a.75.75 0 011.5 0z"/></svg></div><div class="text-sm font-semibold text-slate-600">No drive is running right now</div><div class="text-xs text-slate-400 mt-0.5">Live rounds will appear here.</div></div>
           <template x-for="c in liveFabGroups()" :key="c.Company_Name">
             <div class="border border-slate-200 rounded-xl overflow-hidden">
-              <div class="px-3 py-2 bg-slate-50 font-semibold text-slate-800 text-sm" x-text="c.Company_Name"></div>
-              <div class="divide-y divide-slate-100">
+              <button type="button" @click="liveFab.openCo[c.Company_Name] = !liveFab.openCo[c.Company_Name]"
+                :aria-expanded="!!liveFab.openCo[c.Company_Name]"
+                class="w-full flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-50 hover:bg-slate-100 text-left">
+                <span class="min-w-0 font-semibold text-slate-800 text-sm break-words" x-text="c.Company_Name"></span>
+                <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" class="w-4 h-4 flex-shrink-0 text-slate-400 transition-transform"
+                  :class="liveFab.openCo[c.Company_Name] ? 'rotate-180' : ''">
+                  <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                </svg>
+              </button>
+              <div x-show="liveFab.openCo[c.Company_Name]" class="divide-y divide-slate-100 border-t border-slate-200">
                 <template x-for="r in c.rounds" :key="r.Company_Name + r.Round_Name">
                   <div class="px-3 py-2.5" x-show="!r.isAttendance">
                     <div class="text-sm text-indigo-600" x-text="r.Round_Name + ' · ' + r.total + ' student(s)'"></div>
@@ -2318,9 +2326,10 @@
               <!-- Company header: click to expand/collapse all rounds for this company -->
               <button type="button" @click="toggleLiveCompany(c.Company_Name)"
                 class="w-full flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 transition-colors text-left">
-                <div>
+                <div class="min-w-0 pr-3">
                   <div class="font-semibold text-slate-800" x-text="c.Company_Name"></div>
                   <div class="text-xs text-slate-400 mt-0.5" x-text="c.rounds.length + ' round' + (c.rounds.length === 1 ? '' : 's')"></div>
+                  <div class="text-sm mt-1.5 whitespace-pre-line break-words" :class="c.remark ? 'text-slate-600' : 'text-slate-400 italic'" x-text="c.remark || 'No remark yet'"></div>
                 </div>
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
                   class="w-5 h-5 text-slate-400 transition-transform flex-shrink-0"
@@ -7221,7 +7230,7 @@ function app() {
 
     // Status-chip panels (shared by the floating button, Live Overview and Manage Drive).
     chipOpen: {}, chipFlat: false, chipData: {}, chipLoading: {}, chipMsg: {},
-    liveFab: { rows: [], open: false, updatedAt: null, tick: 0, started: false, busy: false },
+    liveFab: { rows: [], openCo: {}, open: false, updatedAt: null, tick: 0, started: false, busy: false },
     view: 'home', // 'home' | 'dashboard' | 'branches' | 'volunteers' | 'form' | 'detail' | 'manageDrive' | 'activityLog' | 'formBuilder' | 'crm'
     mobileNavOpen: false,
     loading: true,
@@ -15246,10 +15255,25 @@ function volunteerManager() {
         if (!map[r.Company_Name]) { map[r.Company_Name] = []; order.push(r.Company_Name); }
         map[r.Company_Name].push(r);
       }
-      return order.map(name => ({
-        Company_Name: name,
-        rounds: map[name].slice().sort((a, b) => this.liveRoundRank_(a) - this.liveRoundRank_(b))
-      }));
+      return order.map(name => {
+        const rounds = map[name].slice().sort((a, b) => this.liveRoundRank_(a) - this.liveRoundRank_(b));
+        return { Company_Name: name, rounds: rounds, remark: this.latestRemark_(name) };
+      });
+    },
+    // Remark of the furthest round that has one. Read from the unfiltered list
+    // so a student search doesn't change it. Remarks are rich text, so they
+    // are reduced to plain text here.
+    latestRemark_(company) {
+      const list = this.live
+        .filter(r => r.Company_Name === company)
+        .sort((a, b) => this.liveRoundRank_(b) - this.liveRoundRank_(a));
+      for (const r of list) {
+        const html = String(r.Round_Remarks || '').replace(/<br\s*\/?>|<\/(p|div|li)>/gi, '$&\n');
+        const text = (new DOMParser().parseFromString(html, 'text/html').body.textContent || '')
+          .replace(/\n\s*\n+/g, '\n').trim();
+        if (text) return r.Round_Name + ': ' + text;
+      }
+      return '';
     },
     toggleLiveCompany(name) {
       this.expandedCompanies[name] = !this.expandedCompanies[name];

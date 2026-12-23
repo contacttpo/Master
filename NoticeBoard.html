@@ -581,7 +581,7 @@
       list.forEach(function (n) { m[normCo(n)] = true; });
       var changed = Object.keys(m).sort().join('|') !== Object.keys(myReg).sort().join('|');
       myReg = m; lsSet(LS_MY, list);
-      myState = 'ok'; myCount = list.length; myChecked = r.checked || 0; myList = list.slice().sort();
+      myState = r.staff ? 'staff' : 'ok'; myCount = list.length; myChecked = r.checked || 0; myList = list.slice().sort();
       renderMyBox();
       if (changed) applyMyStatus();
     }).catch(function () { myState = 'fail'; renderMyBox(); });
@@ -1176,10 +1176,10 @@
   function signInForm() {
     var box = el('div', 'signin');
     box.appendChild(el('h3', '', 'Sign in to see your registrations and results'));
-    box.appendChild(el('p', 'sub', 'Your registrations and results show inside each company\u2019s card. Results are private \u2014 only you can see yours. Sign in once and this phone stays signed in.'));
+    box.appendChild(el('p', 'sub', 'Your registrations and results show inside each company\u2019s card. Results are private \u2014 only you can see yours. Faculty: use your 10-digit mobile number. Sign in once and this phone stays signed in.'));
     var row = el('div', 'si-row');
     var enr = document.createElement('input');
-    enr.type = 'text'; enr.placeholder = 'Enrollment no.'; enr.autocomplete = 'off'; enr.setAttribute('autocapitalize', 'characters');
+    enr.type = 'text'; enr.placeholder = 'Enrollment / mobile'; enr.autocomplete = 'off'; enr.setAttribute('autocapitalize', 'characters');
     var mob = document.createElement('input');
     mob.type = 'password'; mob.placeholder = 'Mobile last 4'; mob.autocomplete = 'off';
     mob.setAttribute('inputmode', 'numeric'); mob.setAttribute('maxlength', '4');
@@ -1262,9 +1262,9 @@
     modalBody.appendChild(title(mode === 'notify' ? 'Turn on notifications' : (mode === 'status' ? 'Check my registrations' : 'Install the Notice Board')));
     modalBody.appendChild(el('p', '', mode === 'status'
       ? 'Type your enrollment number and the last 4 digits of your mobile number. This page will then mark the drives you have registered for and show the results meant for you.'
-      : 'Please type your enrollment number to continue. It lets the T&P Cell know this phone belongs to a student.'));
+      : 'Please type your enrollment number to continue. Faculty: type your 10-digit mobile number.'));
     var input = document.createElement('input');
-    input.type = 'text'; input.placeholder = 'Enrollment number'; input.autocomplete = 'off';
+    input.type = 'text'; input.placeholder = 'Enrollment no. (faculty: mobile no.)'; input.autocomplete = 'off';
     input.setAttribute('autocapitalize', 'characters'); input.setAttribute('autocorrect', 'off'); input.spellcheck = false;
     input.value = lsStr(LS_ENROLL);
     modalBody.appendChild(input);

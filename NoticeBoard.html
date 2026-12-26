@@ -118,7 +118,7 @@
   .btn.ghost { background: transparent; color: var(--brand); border: 1px solid var(--line); margin-top: 10px; }
   .btn.ghost:hover { color: var(--navy); }
   .btn.ghost:hover { background: var(--chip-bg); }
-  .rmsg { margin: 8px 0 0; font-size: .82rem; color: var(--text); }
+  .rmsg { margin: 8px 0 0; font-size: .82rem; color: var(--text); white-space: pre-line; word-break: break-word; }
   .plist { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
   .plist input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg);
     color: var(--text); font-size: .9rem; }
@@ -717,7 +717,7 @@
     }
     var nm = lsStr(LS_FNAME) || lsStr(LS_NAME) || '';
     return txt.replace(/\{name\}/gi, nm).replace(/\{enrollment\}/gi, lsStr(LS_ENROLL)).replace(/\{company\}/gi, r.company).replace(/\{round\}/gi, r.round)
-      .replace(/\s+([!,.])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+      .replace(/[ \t]+([!,.])/g, '$1').replace(/[ \t]{2,}/g, ' ').trim();
   }
   // ---------- test-link button: locked before the opening time, closed after the closing time, countdown in between ----------
   var lkTick = null;
@@ -812,7 +812,7 @@
     var dear = el('div', 'dear', 'Dear ' + (nm || 'Student') + ' (' + enr + '),');
     dear.style.fontWeight = '700'; dear.style.marginBottom = '4px';
     box.appendChild(dear);
-    box.appendChild(el('div', '', myResultBody(r)));
+    var body = el('div', '', myResultBody(r)); body.style.whiteSpace = 'pre-line'; box.appendChild(body);
     trackSeen(r);
     if (r.status === 'registered' && (r.linkUrl || r.linkOpensAt > 0 || r.linkClosesAt > 0 || r.linkClosed)) box.appendChild(linkControl(r));
     return box;

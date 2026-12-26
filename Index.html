@@ -4455,6 +4455,8 @@
                   x-text="noticeResults.publishing ? 'Publishing...' : (noticeResults.testMode ? 'Publish TEST (only to testers)' : (noticeResultFor(noticeResults.round) ? 'Update on Notice Board' : 'Publish'))"></button>
                 <button type="button" x-show="noticeResultFor(noticeResults.round)" x-cloak @click="removeNoticeResult(noticeResultFor(noticeResults.round))" :disabled="noticeResults.publishing"
                   class="text-sm font-medium px-4 py-2 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 bg-white disabled:opacity-50">Unpublish</button>
+                <button type="button" x-show="noticeResultFor(noticeResults.round) && !noticeResultFor(noticeResults.round).testStatus" x-cloak @click="toggleNoticePin(noticeResultFor(noticeResults.round))"
+                  class="text-sm font-medium px-4 py-2 rounded-lg border border-amber-300 text-amber-700 hover:bg-amber-50 bg-white" x-text="(noticeResultFor(noticeResults.round) || {}).pinned ? '📌 Unpin' : '📌 Pin to top'"></button>
                 <button type="button" @click="noticeResults.rpOpen = false" class="text-sm px-4 py-2 rounded-lg border border-slate-200 bg-white text-slate-600">Close</button>
               </div>
             </div>

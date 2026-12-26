@@ -1146,8 +1146,7 @@
                 <span class="min-w-0">
                   <span class="text-sm font-medium text-slate-800" x-text="s.Student_Name"></span>
                   <span class="text-xs text-slate-400 ml-1" x-text="'· ' + s.Enrollment_No"></span>
-                  <span class="block text-xs text-slate-500" x-show="s.Registered_Count !== undefined"
-                    x-text="s.Registered_Count ? ('Registered for ' + s.Registered_Count + (s.Registered_Count === 1 ? ' company: ' : ' companies: ') + (s.Registered_Companies || []).join(', ')) : 'Not registered for any company'"></span>
+                  <span class="block text-xs text-slate-500" x-show="s.regText" x-text="s.regText"></span>
                 </span>
                 <span class="text-xs flex-shrink-0" :class="s.Placed ? 'text-indigo-600' : 'text-slate-400'"
                   x-text="s.Placed ? ('Selected · ' + s.Company_Name) : 'Not placed yet'"></span>
@@ -10047,10 +10046,34 @@ function app() {
             if (seq !== this._gsSeq || !res || !res.success) return;
             this.globalSearchResults = { companies: res.companies || [], students: res.students || [] };
             this.globalSearchOpen = true;
+            this.loadSearchRegistrations_(seq);
           })
           .withFailureHandler(() => { /* silent — search box just stays empty-handed */ })
           .globalSearch(q);
       }, 300);
+    },
+
+    // Fills in "Registered for N companies" under each student result.
+    loadSearchRegistrations_(seq) {
+      const list = (this.globalSearchResults && this.globalSearchResults.students) || [];
+      if (!list.length) return;
+      const show = textFor => {
+        if (seq !== this._gsSeq || !this.globalSearchResults) return;      // a newer search has started
+        this.globalSearchResults = { companies: this.globalSearchResults.companies,
+          students: this.globalSearchResults.students.map(s => Object.assign({}, s, { regText: textFor(s) })) };
+      };
+      show(() => 'Checking registrations…');
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!res || !res.success) { show(() => 'Registrations not loaded: ' + ((res && res.message) || 'no reply')); return; }
+          show(s => {
+            const names = res.registrations[String(s.Enrollment_No)] || [];
+            if (!names.length) return 'Not registered for any company';
+            return 'Registered for ' + names.length + (names.length === 1 ? ' company: ' : ' companies: ') + names.join(', ');
+          });
+        })
+        .withFailureHandler(err => show(() => 'Registrations not loaded: ' + ((err && err.message) || err)))
+        .getStudentRegistrationCounts(this.adminToken, list.map(s => s.Enrollment_No));
     },
 
     // A search result (company OR student, since a student result only

@@ -3918,14 +3918,14 @@
               </div>
               <div class="mt-3" x-show="noticeResults.show !== 'registered'">
                 <label class="text-xs font-medium text-slate-500">Message to students <span class="font-normal text-slate-400">(optional)</span></label>
-                <input type="text" x-model="noticeResults.message" maxlength="300" placeholder="e.g. Shortlisted students report to Lab 2 at 10 AM on Monday"
-                  class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                <textarea x-model="noticeResults.message" maxlength="1500" rows="4" placeholder="e.g. Shortlisted students report to Lab 2 at 10 AM on Monday"
+                  class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
               </div>
               <!-- Registered students only: a message + a link (e.g. online test) only the students who registered for this company can see -->
               <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3" x-show="noticeResults.show === 'registered'" x-cloak>
                 <div class="sm:col-span-3">
                   <label class="text-xs font-medium text-slate-500">Message to registered students <span class="font-normal text-slate-400">(optional)</span></label>
-                  <textarea x-model="noticeResults.message" maxlength="250" rows="2" placeholder="e.g. Your online test link is below. Take the test on 20 Dec between 10 AM and 12 PM. Use your enrollment number to log in."
+                  <textarea x-model="noticeResults.message" maxlength="1500" rows="5" placeholder="e.g. Your online test link is below. Take the test on 20 Dec between 10 AM and 12 PM. Use your enrollment number to log in."
                     class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
                 </div>
                 <div class="sm:col-span-2">
@@ -4005,12 +4005,12 @@
               <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3" x-show="noticeResults.show !== 'registered'">
                 <div>
                   <label class="text-xs font-medium text-slate-500">Message to students who <b>cleared</b> this round <span class="font-normal text-slate-400">(optional)</span></label>
-                  <textarea x-model="noticeResults.clearedMessage" maxlength="250" rows="2" placeholder="Leave empty for: Congratulations! You are shortlisted after the {round} of {company}. Please report to the TPO Cell."
+                  <textarea x-model="noticeResults.clearedMessage" maxlength="1500" rows="5" placeholder="Leave empty for: Congratulations! You are shortlisted after the {round} of {company}. Please report to the TPO Cell."
                     class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
                 </div>
                 <div>
                   <label class="text-xs font-medium text-slate-500">Message to students who did <b>not</b> clear it <span class="font-normal text-slate-400">(optional)</span></label>
-                  <textarea x-model="noticeResults.notClearedMessage" maxlength="250" rows="2" placeholder="Leave empty for: You could not clear the {round} of {company}. Better luck next time."
+                  <textarea x-model="noticeResults.notClearedMessage" maxlength="1500" rows="5" placeholder="Leave empty for: You could not clear the {round} of {company}. Better luck next time."
                     class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
                 </div>
                 <p class="sm:col-span-2 text-xs text-slate-400 -mt-1">Each student sees “Dear name (enrollment no.),” first, then the message. You can use {company} and {round} in either message — they are replaced for each student.</p>
@@ -4386,18 +4386,18 @@
               <div class="mt-3 grid grid-cols-1 gap-3">
                 <div>
                   <label class="text-xs font-medium text-slate-500">Message to students who <b>cleared</b> this round <span class="font-normal text-slate-400">(optional)</span></label>
-                  <textarea x-model="noticeResults.clearedMessage" rows="2" maxlength="250" placeholder="Leave empty for: Congratulations! You are shortlisted after the {round} of {company}. Please report to the TPO Cell."
+                  <textarea x-model="noticeResults.clearedMessage" rows="5" maxlength="1500" placeholder="Leave empty for: Congratulations! You are shortlisted after the {round} of {company}. Please report to the TPO Cell."
                     class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
                 </div>
                 <div x-show="noticeResults.includeRejected">
                   <label class="text-xs font-medium text-slate-500">Message to <b>rejected</b> students <span class="font-normal text-slate-400">(optional)</span></label>
-                  <textarea x-model="noticeResults.notClearedMessage" rows="2" maxlength="250" placeholder="Leave empty for: You could not clear the {round} of {company}. Better luck next time."
+                  <textarea x-model="noticeResults.notClearedMessage" rows="5" maxlength="1500" placeholder="Leave empty for: You could not clear the {round} of {company}. Better luck next time."
                     class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
                 </div>
                 <div>
                   <label class="text-xs font-medium text-slate-500">Extra note shown to everyone <span class="font-normal text-slate-400">(optional)</span></label>
-                  <input type="text" x-model="noticeResults.message" maxlength="300" placeholder="e.g. Shortlisted students report to Lab 2 at 10 AM on Monday"
-                    class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                  <textarea x-model="noticeResults.message" maxlength="1500" rows="4" placeholder="e.g. Shortlisted students report to Lab 2 at 10 AM on Monday"
+                    class="w-full mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
                 </div>
               </div>
               <p class="mt-2 text-xs text-slate-400">Each student sees &ldquo;Dear name (enrollment no.),&rdquo; first. You can use {company}, {round}, {name} and {enrollment} in the messages.</p>

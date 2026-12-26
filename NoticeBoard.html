@@ -311,6 +311,7 @@
   body[data-tab="drives"] #noticesBox, body[data-tab="drives"] #resBoard, body[data-tab="drives"] #resEmpty { display: none; }
   body[data-tab="notices"] #appBox, body[data-tab="notices"] #myBox, body[data-tab="notices"] #drivesTab, body[data-tab="notices"] #resBoard, body[data-tab="notices"] #resEmpty { display: none; }
   body[data-tab="results"] #appBox, body[data-tab="results"] #noticesBox, body[data-tab="results"] #drivesTab { display: none; }
+  body[data-tab="results"] #pinBox { display: none; }
   .facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
   .fact { display: inline-flex; align-items: center; gap: 5px; background: var(--chip-bg); color: var(--chip-text); border-radius: 999px; padding: 5px 11px; font-size: .8rem; font-weight: 700; }
   .refresh, .linkbtn, .linkbtn2 { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
@@ -331,6 +332,7 @@
 
   <div id="appBox" class="appbox" hidden></div>
   <div id="myBox"></div>
+  <div id="pinBox"></div>
   <div id="noticesBox"></div>
 
   <div id="drivesTab">
@@ -557,7 +559,7 @@
         if (r && r.authFailed) { dropAuth(); return; }
         if (!r || !r.success) return;
         var next = r.results || [];
-        var sigOf = function (a) { return a.map(function (x) { return [x.id, x.updatedAt, x.count, x.status, x.msg, x.linkUrl, x.linkOpensAt, x.linkClosesAt, x.linkClosed ? 1 : 0].join(':'); }).join('|'); };
+        var sigOf = function (a) { return a.map(function (x) { return [x.id, x.updatedAt, x.count, x.status, x.msg, x.linkUrl, x.linkOpensAt, x.linkClosesAt, x.linkClosed ? 1 : 0, x.pinned ? 1 : 0].join(':'); }).join('|'); };
         var changed = sigOf(next) !== sigOf(results);
         if (r.studentName && r.studentName !== lsStr(LS_FNAME)) { lsPut(LS_FNAME, r.studentName); changed = true; }
         results = next;
@@ -943,7 +945,27 @@
   }
 
   // Results of a company that has no card on the board any more (its drive is older than the cards shown) still get shown, below the drives.
-  function renderResults() { renderResults0(); updateTabs(); }
+  function renderResults() { renderResults0(); renderPinned(); updateTabs(); }
+
+  // Results the T&P Cell has pinned: at the top of the board, for the students they are meant for.
+  function renderPinned() {
+    var box = document.getElementById('pinBox'); if (!box) return;
+    box.innerHTML = '';
+    if (!signedIn()) return;
+    var list = results.filter(function (r) { return r.pinned; });
+    if (!list.length) return;
+    box.appendChild(el('h2', 'section', '\ud83d\udccc Pinned'));
+    list.forEach(function (r) {
+      var card = el('div', 'rc');
+      var top = el('div', 'rc-top');
+      top.appendChild(logoNode(r.company)); top.appendChild(el('h3', '', r.company));
+      card.appendChild(top);
+      var key = 'pin:' + r.id; selRound[key] = r.id;
+      card.appendChild(resultBlock({ key: key, company: r.company, rounds: [r], latest: r }, renderPinned));
+      box.appendChild(card);
+    });
+    fetchLogos();
+  }
   function renderResults0() {
     var cards = boardEl.querySelectorAll('.card');
     var shown = {};

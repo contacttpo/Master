@@ -1143,9 +1143,11 @@
             <template x-for="s in globalSearchResults.students" :key="'gs-' + s.Enrollment_No + s.Company_Name">
               <button @click="s.Placed ? goToGlobalSearchStudent(s.Company_Name, s.Enrollment_No) : goToGlobalSearchUnplacedStudent(s.Enrollment_No)"
                 class="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center justify-between gap-2">
-                <span>
+                <span class="min-w-0">
                   <span class="text-sm font-medium text-slate-800" x-text="s.Student_Name"></span>
                   <span class="text-xs text-slate-400 ml-1" x-text="'· ' + s.Enrollment_No"></span>
+                  <span class="block text-xs text-slate-500" x-show="s.Registered_Count !== undefined"
+                    x-text="s.Registered_Count ? ('Registered for ' + s.Registered_Count + (s.Registered_Count === 1 ? ' company: ' : ' companies: ') + (s.Registered_Companies || []).join(', ')) : 'Not registered for any company'"></span>
                 </span>
                 <span class="text-xs flex-shrink-0" :class="s.Placed ? 'text-indigo-600' : 'text-slate-400'"
                   x-text="s.Placed ? ('Selected · ' + s.Company_Name) : 'Not placed yet'"></span>

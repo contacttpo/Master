@@ -974,7 +974,10 @@
     if (!signedIn()) return;
     var groups = resultGroups();
     var rest = Object.keys(groups).map(function (k) { return groups[k]; })
-      .sort(function (a, b) { return b.latest.updatedAt - a.latest.updatedAt; });
+      .sort(function (a, b) {
+        function pin(g) { return g.rounds.some(function (r) { return r.pinned; }) ? 1 : 0; }
+        return (pin(b) - pin(a)) || (b.latest.updatedAt - a.latest.updatedAt);
+      });
     if (!rest.length) return;
     resBoard.appendChild(el('h2', 'section', 'Your results'));
     rest.forEach(function (g) {

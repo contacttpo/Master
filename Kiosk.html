@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <base target="_top">
+<script src="/gas-shim.js"></script>
 <meta charset="UTF-8">
 <title>Attendance Kiosk</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -83,7 +84,7 @@
       <div class="gate-badge">CP</div>
       <h1 class="gate-title">Volunteer Check</h1>
       <p class="gate-sub">Enter your mobile number to open this kiosk. Only numbers declared for this drive by the admin will work.</p>
-      <form id="gateForm" class="gate-form">
+      <form id="gateForm" class="gate-form" onsubmit="return false">
         <input id="gateMobile" type="tel" inputmode="numeric" autocomplete="off" placeholder="Your mobile number" autofocus>
         <div class="gate-err" id="gateErr" style="display:none;"></div>
         <button type="submit" id="gateSubmitBtn">Open Kiosk</button>
@@ -118,11 +119,12 @@
   </div>
 
 <script>
-  const sessionId = <?!= JSON.stringify(sessionId) ?>;
+  const params = new URLSearchParams(window.location.search);
+  const sessionId = params.get('session') || '';
   // Set only when this Kiosk link was opened from the Volunteer Portal's
   // Attendance button (see openAttendance() in Volunteer.html) — lets that
   // already-logged-in mobile number skip re-typing itself into the gate.
-  const prefillMobile = <?!= JSON.stringify(mobile) ?>;
+  const prefillMobile = params.get('mobile') || '';
   let countdownTimer = null;
   let statusTimer = null;
   let rotationSeconds = 45;

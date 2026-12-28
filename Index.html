@@ -7671,7 +7671,26 @@ function app() {
     textColors: ['#0f172a', '#dc2626', '#16a34a', '#2871ad', '#d97706', '#1f6e8d'],
     toast: { show: false, message: '', type: 'success' },
 
+    // Manage Drive: every 15s refresh the round counts and any open student list.
+    autoRefreshDrive() {
+      if (!this.loggedIn || this.view !== 'manageDrive' || document.hidden || !this.detail || !this.detail.company) return;
+      this.refreshRoundCounts();
+      (this.detail.rounds || []).forEach(r => {
+        const k = this.chipKey('drive', r);
+        if (!this.chipOpen[k] || this.chipLoading[k]) return;
+        google.script.run
+          .withSuccessHandler(res => {
+            if (!res || !res.success) return;
+            this.chipData = { ...this.chipData, [k]: res.data || [] };
+            this.chipSyncCounts(r, res.data || []);
+          })
+          .withFailureHandler(() => {})
+          .getRoundStudents(this.detail.company.Company_Name, r.Round_Name);
+      });
+    },
+
     init() {
+      setInterval(() => this.autoRefreshDrive(), 15000);
       this.$watch('loggedIn', v => { if (v) this.startLiveTicker(); else this.stopLiveTicker(); });
       // Google Apps Script serves this page inside a sandboxed, cross-origin
       // iframe (a *.googleusercontent.com content frame). On some mobile

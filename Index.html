@@ -1910,7 +1910,7 @@
 
     <!-- ===================== VOLUNTEER MANAGER ===================== -->
     <section x-data="volunteerManager()" x-show="view === 'volunteers'" x-cloak class="fade-in"
-      x-init="const openVm = () => { tab = 'assign'; rememberCompanyOnOpen(); loadCompanies(); loadPortalUrl(); loadVolunteerPool(); }; $watch('view', v => { if (v === 'volunteers') openVm(); }); $nextTick(() => { if (view === 'volunteers') openVm(); })">
+      x-init="$watch('view', v => { if (v === 'volunteers') { tab = 'assign'; rememberCompanyOnOpen(); loadCompanies(); loadPortalUrl(); loadVolunteerPool(); } })">
       <div class="bg-white border border-slate-200 rounded-2xl shadow-sm flex flex-col overflow-hidden text-base">
                 <!-- Modal header -->
                 <div class="px-6 py-4 border-b border-slate-200">
@@ -2315,7 +2315,7 @@
          logic is self-contained and doesn't depend on the Assign/Attendance
          tabs it used to live alongside. -->
     <section x-data="volunteerManager()" x-show="view === 'liveOverview'" x-cloak class="fade-in"
-      x-init="const openLive = () => { clearInterval(liveTimer); loadLive(); liveTimer = setInterval(() => loadLive(), 5000); }; $watch('view', v => { if (v === 'liveOverview') openLive(); else clearInterval(liveTimer); }); $nextTick(() => { if (view === 'liveOverview') openLive(); })">
+      x-init="$watch('view', v => { if (v === 'liveOverview') { loadLive(); liveTimer = setInterval(() => loadLive(), 5000); } else { clearInterval(liveTimer); } })">
       <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 sm:p-6">
         <div class="mb-5 flex items-start justify-between gap-3 flex-wrap">
           <div>
@@ -8243,6 +8243,7 @@ function app() {
           this.chipLoading = { ...this.chipLoading, [k]: false };
           if (res && res.success) {
             this.chipData = { ...this.chipData, [k]: res.data || [] };
+            if (scope === 'drive') this.chipSyncCounts(r, res.data || []);
             if (!(res.data || []).length) setMsg('The server returned 0 students for "' + r.Round_Name + '" (' + company + ').');
           } else {
             setMsg('Could not load students: ' + ((res && res.message) || 'the server gave no reply') + '');
@@ -8253,6 +8254,19 @@ function app() {
           setMsg('Could not load students: ' + (err && err.message ? err.message : err));
         })
         .getRoundStudents(company, r.Round_Name);
+    },
+    // Manage Drive: recount the chips from the list just loaded, so both always agree.
+    chipSyncCounts(r, list) {
+      if (!list.length) return;
+      const n = { Present: 0, Appeared: 0, Shortlisted: 0, Rejected: 0, Selected: 0, Absent: 0 };
+      let pending = 0;
+      list.forEach(s => { const x = String(s.Result || '').trim(); if (x in n) n[x]++; else pending++; });
+      r.Students_Pending = pending;
+      r.Students_AppearedNow = n.Present + n.Appeared + n.Shortlisted + n.Rejected + n.Selected;
+      r.Students_Shortlisted = n.Shortlisted;
+      r.Students_Rejected = n.Rejected;
+      r.Students_Selected = n.Selected;
+      r.Students_Absent = n.Absent;
     },
     chipRows(scope, r) {
       return this.chipNeedsFetch(scope, r) ? (this.chipData[this.chipKey(scope, r)] || []) : (r.students || []);

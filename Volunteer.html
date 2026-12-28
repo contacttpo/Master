@@ -924,12 +924,7 @@
     }
     google.script.run
       .withSuccessHandler(url => {
-        // A short link (is.gd etc.) cannot carry extra parameters, so use the
-        // full kiosk address whenever the server sends back a short one.
-        const full = String(url || '').indexOf('page=kiosk') > -1
-          ? url
-          : 'https://mastertpo.vercel.app/?page=kiosk&session=' + encodeURIComponent(sessionId);
-        linkEl.href = full + '&mobile=' + encodeURIComponent(state.mobile);
+        linkEl.href = url + '&mobile=' + encodeURIComponent(state.mobile);
         linkEl.classList.remove('is-loading');
         linkEl.removeAttribute('aria-disabled');
       })
@@ -948,6 +943,7 @@
   function openRound(a) {
     writeSession_({ company: a.Company_Name, round: a.Round_Name, rollCall: false });
     state.current = a;
+    state.leftBoard = false;
     state.rollCallActive = false; // opening a round always starts on the board, never inside Roll Call
     state.search = '';
     state.statusFilter = null;
@@ -1000,6 +996,7 @@
     google.script.run
       .withSuccessHandler(res => {
         state.boardLoading = false;
+        if (state.leftBoard) return;
         // A write finished-or-started while this poll was in flight: its
         // data may predate the write, so drop it (the next poll catches up).
         if (!showLoading && state.pendingWrites > 0) return;
@@ -1148,9 +1145,16 @@
       // Refetch before showing the list — if the admin assigned a new
       // round while this volunteer was inside a board, "Back" should show
       // it immediately rather than waiting for the next background poll.
+      state.leftBoard = true;   // a board load still in flight must not repaint over the list
+      renderAssignments();      // show the list at once, then refresh it quietly
       google.script.run
-        .withSuccessHandler(res => { if (res.success) state.assignments = res.assignments; renderAssignments(); })
-        .withFailureHandler(() => renderAssignments())
+        .withSuccessHandler(res => {
+          if (!res.success) return;
+          const changed = JSON.stringify(res.assignments) !== JSON.stringify(state.assignments);
+          state.assignments = res.assignments;
+          if (changed && state.leftBoard) renderAssignments();
+        })
+        .withFailureHandler(() => {})
         .volunteerLogin(state.mobile);
     };
     if (showGroupDownload) {

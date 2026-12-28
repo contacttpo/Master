@@ -6449,6 +6449,10 @@
                   class="text-xs font-medium px-2.5 py-1 rounded-full border transition-colors"
                   :class="roundListFilter === 'Pending' ? 'bg-slate-600 border-slate-600 text-white' : 'bg-slate-100 border-slate-100 text-slate-600 hover:bg-slate-200'"
                   x-text="roundResultCounts().pending + ' Pending'"></button>
+                <button type="button" @click="setRoundListFilter('Appeared')"
+                  class="text-xs font-medium px-2.5 py-1 rounded-full border transition-colors"
+                  :class="roundListFilter === 'Appeared' ? 'bg-sky-600 border-sky-600 text-white' : 'bg-sky-100 border-sky-100 text-sky-700'"
+                  x-text="roundRowsAppeared() + ' Appeared'"></button>
                 <button type="button" @click="setRoundListFilter('Present')"
                   class="text-xs font-medium px-2.5 py-1 rounded-full border transition-colors"
                   :class="roundListFilter === 'Present' ? 'bg-teal-600 border-teal-600 text-white' : 'bg-teal-100 border-teal-100 text-teal-700 hover:bg-teal-200'"
@@ -12117,7 +12121,7 @@ function app() {
     // Used for both the on-screen table and the download, so a download is always exactly what you are looking at.
     roundRowsFor(resultFilter) {
       const f = resultFilter;
-      let list = (!f || f === 'All') ? this.roundStudents : this.roundStudents.filter(s => this.roundResultGroup(s) === f);
+      let list = (!f || f === 'All') ? this.roundStudents : this.roundStudents.filter(s => f === 'Appeared' ? this.hasAppeared(s) : this.roundResultGroup(s) === f);
       if (this.roundListBranch) {
         const b = this.roundListBranch;
         list = list.filter(s => ((s.Branch || '').trim() || 'Unspecified') === b);
@@ -12130,6 +12134,9 @@ function app() {
       if (q) list = list.filter(s => (s.Student_Name || '').toLowerCase().includes(q) || (s.Enrollment_No || '').toString().toLowerCase().includes(q));
       return list;
     },
+    // Appeared = everyone who turned up, the same rule as the Manage Drive chips.
+    hasAppeared(s) { return ['Present', 'Appeared', 'Shortlisted', 'Rejected', 'Selected'].indexOf(s.Result) !== -1; },
+    roundRowsAppeared() { return this.roundStudents.filter(s => this.hasAppeared(s)).length; },
     visibleRoundStudents() { return this.roundRowsFor(this.roundListFilter); },
 
     // Pulls the starting list into the currently open round: Present

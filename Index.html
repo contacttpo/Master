@@ -11961,6 +11961,7 @@ function app() {
         else if (s.Result === 'Selected') counts.selected++;
         else if (s.Result === 'Rejected') counts.rejected++;
         else if (s.Result === 'Absent') counts.absent++;
+        else if (s.Result === 'Appeared') { /* turned up: shown in the Appeared capsule, not Pending */ }
         else counts.pending++;
       });
       return counts;
@@ -12114,7 +12115,7 @@ function app() {
 
     roundResultGroup(s) {
       const r = (s && s.Result) ? String(s.Result).trim() : '';
-      return (r === 'Present' || r === 'Shortlisted' || r === 'Selected' || r === 'Rejected' || r === 'Absent') ? r : 'Pending';
+      return (r === 'Present' || r === 'Shortlisted' || r === 'Selected' || r === 'Rejected' || r === 'Absent' || r === 'Appeared') ? r : 'Pending';
     },
 
     // The round's students narrowed by a Result tab AND the branch / college / search currently set on the list.

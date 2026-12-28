@@ -924,7 +924,12 @@
     }
     google.script.run
       .withSuccessHandler(url => {
-        linkEl.href = url + '&mobile=' + encodeURIComponent(state.mobile);
+        // A short link (is.gd etc.) cannot carry extra parameters, so use the
+        // full kiosk address whenever the server sends back a short one.
+        const full = String(url || '').indexOf('page=kiosk') > -1
+          ? url
+          : 'https://mastertpo.vercel.app/?page=kiosk&session=' + encodeURIComponent(sessionId);
+        linkEl.href = full + '&mobile=' + encodeURIComponent(state.mobile);
         linkEl.classList.remove('is-loading');
         linkEl.removeAttribute('aria-disabled');
       })

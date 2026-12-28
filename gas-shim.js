@@ -301,7 +301,9 @@
     return net.then(function (r) {
       sessionCheck(r.data);
       record(fn, r.ms + r.queued, r.queued, r.gw ? 'gw' : (r.reason ? 'fb' : (r.retried ? 'retry' : 'net')), r.reason);
-      var wrote = !instant && !READ_ONLY.test(fn);
+      // Signing in, and a round sync that found nothing new, change no data: do not clear the saved copies.
+      var noChange = fn === 'volunteerLogin' || (fn === 'syncVolunteerRoundOnOpen' && r.data && r.data.success && !r.data.changed);
+      var wrote = !instant && !READ_ONLY.test(fn) && !noChange;
       if (instant) lsSet(key, JSON.stringify({ t: Date.now(), v: r.data }));
       else if (wrote) purgeInstant();      // any save/edit/delete: next read is fresh
       if (fn === 'checkLogin') purgeInstant();

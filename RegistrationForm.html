@@ -839,7 +839,7 @@
     // Graduation % is asked for MCA/Management (their prior UG %) and for
     // Non Engineering Graduation (their own graduation %) — everyone
     // except B.Tech (M.Tech. is covered by showMcaMba above).
-    const showGradPercent = showMcaMba || courseValue === 'Non Engineering Graduation';
+    const showGradPercent = showMcaMba || courseValue === 'Non Engineering Graduation' || courseValue === 'Law';
     BTECH_ONLY_KEYS.forEach(k => setFieldVisible(k, showBtech));
     MCA_MBA_ONLY_KEYS.forEach(k => setFieldVisible(k, showMcaMba));
     GRAD_PERCENT_KEYS.forEach(k => setFieldVisible(k, showGradPercent));

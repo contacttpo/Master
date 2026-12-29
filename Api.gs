@@ -37,6 +37,7 @@ const API_BLOCKED_ = {
   doGet: 1, doPost: 1, include: 1, onEdit: 1, onOpen: 1,
   setAdminPassword: 1, addAdmin: 1,
   setupSheets: 1, migrateToPerCompanySheets: 1,
+  previewRoundDuplicates: 1, removeRoundDuplicates: 1,
   authorizeDriveAccess: 1, authorizeMail: 1,
   repairTeamMembersColumn: 1, findDuplicateStudentsMasterRows: 1,
   backfillVolunteerPool: 1, backfillRoundStudentData: 1,
@@ -167,7 +168,22 @@ function pullPresentStudentsIntoRoundFast(companyName, roundName, adminToken) {
   }
 }
 
+// Locked wrapper: two pulls/syncs running at once could both find a student
+// "missing" and both add him, giving two rows for the same round.
 function copyStudentsIntoRoundFast_(sourceRows, roundSheet, companyName, roundName) {
+  const lock = LockService.getScriptLock();
+  const alreadyLocked = lock.hasLock();
+  if (!alreadyLocked) lock.waitLock(30000);
+  try {
+    const added = copyStudentsIntoRoundFastUnlocked_(sourceRows, roundSheet, companyName, roundName);
+    SpreadsheetApp.flush();
+    return added;
+  } finally {
+    if (!alreadyLocked) lock.releaseLock();
+  }
+}
+
+function copyStudentsIntoRoundFastUnlocked_(sourceRows, roundSheet, companyName, roundName) {
   if (!sourceRows || !sourceRows.length) return 0;
   const EXCLUDE_KEYS = { Company_Name: true, Round_Name: true, Result: true, Attendance: true, Check_In_Time: true };
   const extraKeys = {};

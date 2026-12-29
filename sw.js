@@ -52,7 +52,7 @@ self.addEventListener('push', function (event) {
   var title = data.title || 'Placement Notice Board';
   var options = {
     body: data.body || 'There is an update on the Notice Board. Tap to check.',
-    icon: '/icons/icon-192-v2.png',
+    icon: '/icons/icon-192.png',
     badge: '/icons/badge-96.png',
     tag: data.tag || 'notice-update',
     renotify: true,

@@ -8293,7 +8293,7 @@ function app() {
       let pending = 0;
       list.forEach(s => { const x = String(s.Result || '').trim(); if (x in n) n[x]++; else pending++; });
       r.Students_Pending = pending;
-      r.Students_AppearedNow = n.Present + n.Appeared + n.Shortlisted + n.Rejected + n.Selected;
+      r.Students_Appeared = r.Students_AppearedNow = n.Present + n.Appeared + n.Shortlisted + n.Rejected + n.Selected;
       r.Students_Shortlisted = n.Shortlisted;
       r.Students_Rejected = n.Rejected;
       r.Students_Selected = n.Selected;
@@ -11862,6 +11862,9 @@ function app() {
           if (res.success) {
             if (silent && (this.rsWritePending > 0 || this.rsLastWrite >= startedAt)) return;
             this.roundStudents = res.data;
+            // Keep the Round Manager table in step with the list just loaded.
+            const row = (this.detail.rounds || []).find(x => x.Round_Name === this.activeRoundName);
+            if (row) this.chipSyncCounts(row, res.data || []);
           } else if (!silent) {
             this.showToast(res.message || 'Failed to load students', 'error');
           }

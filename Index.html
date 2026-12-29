@@ -12984,7 +12984,7 @@ function app() {
     noticeShowChanged() {
       const nr = this.noticeResults;
       if (nr.show === 'registered') {
-        nr.round = 'Online Test'; nr.message = '';
+        nr.round = 'Online Test'; nr.message = nr.message || nr.clearedMessage || '';   // keep what was already typed
         nr.audType = 'all'; nr.audRound = ''; nr.audBranches = [];
       } else {
         const rounds = this.detail.rounds || [];

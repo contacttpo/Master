@@ -3926,7 +3926,7 @@
                     <option value="shortlisted">Shortlisted students</option>
                     <option value="selected">Selected students</option>
                     <option value="both">Shortlisted &amp; Selected</option>
-                    <option value="registered">Registered students only (share a test link)</option>
+                    <option value="registered">Selected group: registered / shortlisted (notice or link)</option>
                   </select>
                 </div>
               </div>
@@ -3989,17 +3989,18 @@
                   <label class="text-xs font-medium text-slate-500">Send to</label>
                   <select x-model="noticeResults.audType" @change="noticeAudTypeChanged()" class="w-full sm:w-72 mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
                     <option value="all">All registered students</option>
+                    <option value="shortlisted">Only those shortlisted in a round</option>
                     <option value="present">Only those present in a round</option>
                     <option value="branches">Only some branches</option>
                   </select>
-                  <div x-show="noticeResults.audType === 'present'" x-cloak class="mt-2">
+                  <div x-show="noticeResults.audType === 'present' || noticeResults.audType === 'shortlisted'" x-cloak class="mt-2">
                     <select x-model="noticeResults.audRound" class="w-full sm:w-72 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
                       <option value="">Select a round</option>
                       <template x-for="r in detail.rounds" :key="'aud-' + r.Round_Name">
                         <option :value="r.Round_Name" x-text="r.Round_Name"></option>
                       </template>
                     </select>
-                    <p class="text-xs text-slate-400 mt-1">Students marked Present, Appeared, Shortlisted or Selected in that round.</p>
+                    <p class="text-xs text-slate-400 mt-1" x-text="noticeResults.audType === 'shortlisted' ? 'Only students marked Shortlisted or Selected in that round.' : 'Students marked Present, Appeared, Shortlisted or Selected in that round.'"></p>
                   </div>
                   <div x-show="noticeResults.audType === 'branches'" x-cloak class="mt-2">
                     <p x-show="noticeResults.branchesLoading" class="text-xs text-slate-400">Loading branches…</p>
@@ -13016,7 +13017,7 @@ function app() {
       if (!nr.round) { this.showToast(nr.show === 'registered' ? 'Type a notice title first' : 'Choose a round first', 'error'); return; }
       if (nr.show === 'registered' && (nr.remPre || nr.remOpen) && !nr.linkOpensAt) { this.showToast('Set an opening time to use those reminders', 'error'); return; }
       if (nr.show === 'registered' && nr.remClose && !nr.linkClosesAt) { this.showToast('Set a closing time for the "before it closes" reminder', 'error'); return; }
-      if (nr.show === 'registered' && nr.audType === 'present' && !nr.audRound) { this.showToast('Choose the round for "present students"', 'error'); return; }
+      if (nr.show === 'registered' && (nr.audType === 'present' || nr.audType === 'shortlisted') && !nr.audRound) { this.showToast('Choose the round', 'error'); return; }
       if (nr.show === 'registered' && nr.audType === 'branches' && !(nr.audBranches || []).length) { this.showToast('Tick at least one branch', 'error'); return; }
       if (nr.show === 'registered' && nr.linkOpensAt && nr.linkClosesAt && new Date(nr.linkClosesAt) <= new Date(nr.linkOpensAt)) { this.showToast('Closing time must be after the opening time', 'error'); return; }
       if (nr.show === 'registered' && (nr.linkOpensAt || nr.linkClosesAt) && !String(nr.linkUrl || '').trim()) { this.showToast('Paste the test link to use opening/closing times', 'error'); return; }
@@ -13101,8 +13102,8 @@ function app() {
       this.parseAutoRemind(p.autoRemind, this.noticeResults);
       this.noticeResults.includeRejected = String(p.audFilter || '') !== 'norejected';
       const af = String(p.audFilter || '');
-      this.noticeResults.audType = af.indexOf('present:') === 0 ? 'present' : (af.indexOf('branch:') === 0 ? 'branches' : 'all');
-      this.noticeResults.audRound = af.indexOf('present:') === 0 ? af.slice(8) : '';
+      this.noticeResults.audType = af.indexOf('shortlisted:') === 0 ? 'shortlisted' : af.indexOf('present:') === 0 ? 'present' : (af.indexOf('branch:') === 0 ? 'branches' : 'all');
+      this.noticeResults.audRound = /^(present|shortlisted):/.test(af) ? af.slice(af.indexOf(':') + 1) : '';
       this.noticeResults.audBranches = af.indexOf('branch:') === 0 ? af.slice(7).split(',').filter(Boolean) : [];
       this.noticeResults.clearedMessage = p.clearedMessage || '';
       this.noticeResults.notClearedMessage = p.notClearedMessage || '';

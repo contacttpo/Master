@@ -13325,6 +13325,8 @@ function app() {
           this.regFormIncludeCV = false;
           this.regFormCriteria = {};
           this.regFormEligibleCourses = {};
+          // New form: start with the company's Eligible Branches already ticked (still needs Save).
+          if (this.detail && this.detail.company && this.detail.company.Eligible_Branches) this.regFormUseCompanyBranches();
           this.regFormCompanyDescription = '';
           this.regFormPlacedAllowedStr = 'yes';
           this.regFormExcludedCompaniesText = '';

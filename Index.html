@@ -2674,9 +2674,7 @@
                 <button @click="bulkMarkDrive('Shortlisted')" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-white bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed">Mark Shortlisted</button>
                 <button @click="bulkMarkDrive('Rejected')" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-white bg-red-600 disabled:opacity-40 disabled:cursor-not-allowed">Mark Rejected</button>
                 <button @click="bulkMarkDrive('Absent')" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-white bg-slate-500 disabled:opacity-40 disabled:cursor-not-allowed">Mark Absent</button>
-                <template x-if="isHR(driveBoard.Round_Type)">
-                  <button @click="bulkMarkDrive('Selected')" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-white bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed">Mark Selected</button>
-                </template>
+                <button @click="bulkMarkDrive('Selected')" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-white bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed">Mark Selected</button>
                 <button @click="clearDriveSelection()" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-slate-600 border border-slate-300 disabled:opacity-40 disabled:cursor-not-allowed">Clear</button>
               </div>
             </div>

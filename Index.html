@@ -2674,7 +2674,9 @@
                 <button @click="bulkMarkDrive('Shortlisted')" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-white bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed">Mark Shortlisted</button>
                 <button @click="bulkMarkDrive('Rejected')" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-white bg-red-600 disabled:opacity-40 disabled:cursor-not-allowed">Mark Rejected</button>
                 <button @click="bulkMarkDrive('Absent')" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-white bg-slate-500 disabled:opacity-40 disabled:cursor-not-allowed">Mark Absent</button>
-                <button @click="bulkMarkDrive('Selected')" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-white bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed">Mark Selected</button>
+                <template x-if="isHR(driveBoard.Round_Type)">
+                  <button @click="bulkMarkDrive('Selected')" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-white bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed">Mark Selected</button>
+                </template>
                 <button @click="clearDriveSelection()" :disabled="!selectedDriveBoardCount" class="text-xs font-bold px-3 py-2 rounded-lg text-slate-600 border border-slate-300 disabled:opacity-40 disabled:cursor-not-allowed">Clear</button>
               </div>
             </div>
@@ -3924,7 +3926,7 @@
                     <option value="shortlisted">Shortlisted students</option>
                     <option value="selected">Selected students</option>
                     <option value="both">Shortlisted &amp; Selected</option>
-                    <option value="registered">Selected group: registered / shortlisted (notice or link)</option>
+                    <option value="registered">Registered students only (share a test link)</option>
                   </select>
                 </div>
               </div>
@@ -3987,18 +3989,17 @@
                   <label class="text-xs font-medium text-slate-500">Send to</label>
                   <select x-model="noticeResults.audType" @change="noticeAudTypeChanged()" class="w-full sm:w-72 mt-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
                     <option value="all">All registered students</option>
-                    <option value="shortlisted">Only those shortlisted in a round</option>
                     <option value="present">Only those present in a round</option>
                     <option value="branches">Only some branches</option>
                   </select>
-                  <div x-show="noticeResults.audType === 'present' || noticeResults.audType === 'shortlisted'" x-cloak class="mt-2">
+                  <div x-show="noticeResults.audType === 'present'" x-cloak class="mt-2">
                     <select x-model="noticeResults.audRound" class="w-full sm:w-72 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
                       <option value="">Select a round</option>
                       <template x-for="r in detail.rounds" :key="'aud-' + r.Round_Name">
                         <option :value="r.Round_Name" x-text="r.Round_Name"></option>
                       </template>
                     </select>
-                    <p class="text-xs text-slate-400 mt-1" x-text="noticeResults.audType === 'shortlisted' ? 'Only students marked Shortlisted or Selected in that round.' : 'Students marked Present, Appeared, Shortlisted or Selected in that round.'"></p>
+                    <p class="text-xs text-slate-400 mt-1">Students marked Present, Appeared, Shortlisted or Selected in that round.</p>
                   </div>
                   <div x-show="noticeResults.audType === 'branches'" x-cloak class="mt-2">
                     <p x-show="noticeResults.branchesLoading" class="text-xs text-slate-400">Loading branches…</p>
@@ -4141,8 +4142,9 @@
                             <button type="button" @click="downloadNoticeOpensCsv()" class="text-xs border border-slate-200 bg-white px-3 py-1 rounded-full">Download CSV</button>
                           </div>
                           <p class="text-xs text-slate-500 mt-2" x-text="'Notifications turned on: ' + (noticeResults.opensView.data.alertsOn || 0) + ' of ' + noticeResults.opensView.data.total + ' students'"></p>
+<div class="flex flex-wrap gap-1.5 mt-2"><button type="button" @click="noticeResults.opensView.branch = ''" :class="!noticeResults.opensView.branch ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'" class="text-xs border border-slate-200 px-2.5 py-1 rounded-full">All branches</button><template x-for="b in noticeBranchStats()" :key="b.name"><button type="button" @click="noticeResults.opensView.branch = b.name" :class="noticeResults.opensView.branch === b.name ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'" class="text-xs border border-slate-200 px-2.5 py-1 rounded-full" x-text="b.name + ' ' + b.n + '/' + b.total"></button></template></div>
                           <div class="mt-2 max-h-64 overflow-y-auto">
-                            <template x-for="r in (noticeResults.opensView.data[noticeResults.opensView.tab] || [])" :key="'ov-' + r.enr">
+                            <template x-for="r in noticeBranchRows()" :key="'ov-' + r.enr">
                               <div class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100">
                                 <span class="break-words"><span x-text="r.name"></span> <span class="text-slate-400" x-text="'(' + r.enr + ')'"></span> <span class="text-slate-400" x-text="r.branch"></span> <span x-show="r.group" class="ml-1 text-[10px] font-semibold px-1.5 py-0.5 rounded" :class="r.group === 'Rejected' ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'" x-text="r.group"></span></span>
                                 <span class="text-slate-400 flex-shrink-0" x-text="noticeResults.opensView.tab === 'opened' ? noticeWhen(r.first) : (noticeResults.opensView.tab === 'received' ? noticeWhen(r.receivedAt) : (r.alertsOn ? '' : 'Alerts off'))"></span>
@@ -4448,8 +4450,9 @@
                       <button type="button" @click="downloadNoticeOpensCsv()" class="ml-auto text-xs border border-slate-200 bg-white px-3 py-1 rounded-full">Download CSV</button>
                     </div>
                     <p class="text-xs text-slate-500 mt-2" x-text="'Notifications turned on: ' + (noticeResults.opensView.data.alertsOn || 0) + ' of ' + noticeResults.opensView.data.total + ' students'"></p>
+<div class="flex flex-wrap gap-1.5 mt-2"><button type="button" @click="noticeResults.opensView.branch = ''" :class="!noticeResults.opensView.branch ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'" class="text-xs border border-slate-200 px-2.5 py-1 rounded-full">All branches</button><template x-for="b in noticeBranchStats()" :key="b.name"><button type="button" @click="noticeResults.opensView.branch = b.name" :class="noticeResults.opensView.branch === b.name ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'" class="text-xs border border-slate-200 px-2.5 py-1 rounded-full" x-text="b.name + ' ' + b.n + '/' + b.total"></button></template></div>
                     <div class="mt-2 max-h-56 overflow-y-auto">
-                      <template x-for="r in (noticeResults.opensView.data[noticeResults.opensView.tab] || [])" :key="'mv-' + r.enr">
+                      <template x-for="r in noticeBranchRows()" :key="'mv-' + r.enr">
                         <div class="flex items-center justify-between gap-2 text-xs py-1 border-b border-slate-100">
                           <span class="break-words"><span x-text="r.name"></span> <span class="text-slate-400" x-text="'(' + r.enr + ')'"></span> <span class="text-slate-400" x-text="r.branch"></span> <span x-show="r.group" class="ml-1 text-[10px] font-semibold px-1.5 py-0.5 rounded" :class="r.group === 'Rejected' ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'" x-text="r.group"></span></span>
                           <span class="text-slate-400 flex-shrink-0" x-text="noticeResults.opensView.tab === 'opened' ? noticeWhen(r.first) : (noticeResults.opensView.tab === 'received' ? noticeWhen(r.receivedAt) : (r.alertsOn ? '' : 'Alerts off'))"></span>
@@ -12982,7 +12985,7 @@ function app() {
     noticeShowChanged() {
       const nr = this.noticeResults;
       if (nr.show === 'registered') {
-        nr.round = 'Online Test'; nr.message = nr.message || nr.clearedMessage || '';   // keep what was already typed
+        nr.round = 'Online Test'; nr.message = '';
         nr.audType = 'all'; nr.audRound = ''; nr.audBranches = [];
       } else {
         const rounds = this.detail.rounds || [];
@@ -13015,7 +13018,7 @@ function app() {
       if (!nr.round) { this.showToast(nr.show === 'registered' ? 'Type a notice title first' : 'Choose a round first', 'error'); return; }
       if (nr.show === 'registered' && (nr.remPre || nr.remOpen) && !nr.linkOpensAt) { this.showToast('Set an opening time to use those reminders', 'error'); return; }
       if (nr.show === 'registered' && nr.remClose && !nr.linkClosesAt) { this.showToast('Set a closing time for the "before it closes" reminder', 'error'); return; }
-      if (nr.show === 'registered' && (nr.audType === 'present' || nr.audType === 'shortlisted') && !nr.audRound) { this.showToast('Choose the round', 'error'); return; }
+      if (nr.show === 'registered' && nr.audType === 'present' && !nr.audRound) { this.showToast('Choose the round for "present students"', 'error'); return; }
       if (nr.show === 'registered' && nr.audType === 'branches' && !(nr.audBranches || []).length) { this.showToast('Tick at least one branch', 'error'); return; }
       if (nr.show === 'registered' && nr.linkOpensAt && nr.linkClosesAt && new Date(nr.linkClosesAt) <= new Date(nr.linkOpensAt)) { this.showToast('Closing time must be after the opening time', 'error'); return; }
       if (nr.show === 'registered' && (nr.linkOpensAt || nr.linkClosesAt) && !String(nr.linkUrl || '').trim()) { this.showToast('Paste the test link to use opening/closing times', 'error'); return; }
@@ -13100,8 +13103,8 @@ function app() {
       this.parseAutoRemind(p.autoRemind, this.noticeResults);
       this.noticeResults.includeRejected = String(p.audFilter || '') !== 'norejected';
       const af = String(p.audFilter || '');
-      this.noticeResults.audType = af.indexOf('shortlisted:') === 0 ? 'shortlisted' : af.indexOf('present:') === 0 ? 'present' : (af.indexOf('branch:') === 0 ? 'branches' : 'all');
-      this.noticeResults.audRound = /^(present|shortlisted):/.test(af) ? af.slice(af.indexOf(':') + 1) : '';
+      this.noticeResults.audType = af.indexOf('present:') === 0 ? 'present' : (af.indexOf('branch:') === 0 ? 'branches' : 'all');
+      this.noticeResults.audRound = af.indexOf('present:') === 0 ? af.slice(8) : '';
       this.noticeResults.audBranches = af.indexOf('branch:') === 0 ? af.slice(7).split(',').filter(Boolean) : [];
       this.noticeResults.clearedMessage = p.clearedMessage || '';
       this.noticeResults.notClearedMessage = p.notClearedMessage || '';
@@ -13242,7 +13245,7 @@ function app() {
     toggleNoticeOpens(p) {
       const ov = this.noticeResults.opensView;
       if (ov.id === p.id) { ov.id = ''; return; }
-      ov.id = p.id; ov.loading = true; ov.data = null; ov.tab = 'notOpened';
+      ov.id = p.id; ov.loading = true; ov.data = null; ov.tab = 'notOpened'; ov.branch = '';
       google.script.run
         .withSuccessHandler(res => {
           ov.loading = false;
@@ -13250,6 +13253,22 @@ function app() {
         })
         .withFailureHandler(err => { ov.loading = false; ov.id = ''; this.showToast('Error: ' + (err && err.message ? err.message : err), 'error'); })
         .getNoticeLinkOpens(this.adminToken, p.id);
+    },
+    // Branch-wise view of the Received / Seen lists. "n/total" = students in this list out of that branch.
+    noticeBranchStats() {
+      const ov = this.noticeResults.opensView, d = ov.data;
+      if (!d) return [];
+      const by = {};
+      const get = r => by[r.branch || 'Other'] || (by[r.branch || 'Other'] = { name: r.branch || 'Other', n: 0, total: 0 });
+      (d.opened || []).concat(d.notOpened || []).forEach(r => get(r).total++);
+      (d[ov.tab] || []).forEach(r => get(r).n++);
+      return Object.values(by).sort((a, b) => a.name.localeCompare(b.name));
+    },
+    noticeBranchRows() {
+      const ov = this.noticeResults.opensView;
+      const rows = (ov.data && ov.data[ov.tab]) || [];
+      const list = ov.branch ? rows.filter(r => (r.branch || 'Other') === ov.branch) : rows.slice();
+      return list.sort((a, b) => String(a.branch || '').localeCompare(String(b.branch || '')));
     },
     downloadNoticeOpensCsv() {
       const d = this.noticeResults.opensView.data; if (!d) return;

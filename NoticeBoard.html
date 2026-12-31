@@ -1600,7 +1600,17 @@ document.addEventListener('DOMContentLoaded',function(){
     c.textContent = n > 99 ? '99+' : String(n); c.hidden = !n; d.hidden = !dot;
     b.setAttribute('aria-label', b.getAttribute('data-name') + (n ? ', ' + n : '') + (dot ? ', something new' : ''));
   }
+  // Installed app + signed in: note it once per opening, for the placement cell's branch-wise count.
+  var installNoted = '';
+  function noteInstall() {
+    var enr = lsStr(LS_ENROLL);
+    if (!isStandalone || !signedIn() || installNoted === enr) return;
+    installNoted = enr;
+    gs('recordNoticeInstall', enr, lsStr(LS_TOKEN)).catch(function () { installNoted = ''; });
+  }
+
   function updateTabs() {
+    noteInstall();
     var now = nowMs(), openN = drives.filter(function (d) { return !(d.closesAt > 0 && d.closesAt <= now); }).length;
     var groups = signedIn() ? Object.keys(resultGroups()).map(function (k) { return resultGroups()[k]; }) : [];
     var newestRes = groups.reduce(function (m, g) { return Math.max(m, g.latest.updatedAt || 0); }, 0);

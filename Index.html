@@ -3315,6 +3315,8 @@
                   <p class="text-xs text-slate-600">👁 Seen by <b x-text="n.seen || 0"></b> of <b x-text="n.audienceSize || 0"></b> students
                     <span class="text-slate-400" x-text="n.audienceSize ? '(' + Math.min(100, Math.round(100 * (n.seen || 0) / n.audienceSize)) + '%)' : ''"></span></p>
                   <div class="h-1.5 bg-slate-100 rounded-full mt-1 overflow-hidden"><div class="h-full bg-emerald-500" :style="'width:' + (n.audienceSize ? Math.min(100, Math.round(100 * (n.seen || 0) / n.audienceSize)) : 0) + '%'"></div></div>
+<button type="button" @click="toggleSeen(n.id)" class="text-xs border border-emerald-200 text-emerald-700 bg-white px-2.5 py-1 rounded-lg my-1" x-text="seenView.id === n.id ? 'Hide list' : 'Who has seen it'"></button>
+<div x-show="seenView.id === n.id" x-cloak class="rounded-lg bg-slate-50 border border-slate-200 p-3 my-2"><p x-show="!seenView.data" class="text-xs text-slate-400">Loading…</p><div x-show="seenView.data" class="flex flex-wrap gap-1.5"><button type="button" @click="seenView.tab = 'seen'" :class="seenView.tab === 'seen' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'" class="text-xs border border-slate-200 px-2.5 py-1 rounded-full" x-text="'Seen (' + seenCount('seen') + ')'"></button><button type="button" @click="seenView.tab = 'notSeen'" :class="seenView.tab === 'notSeen' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'" class="text-xs border border-slate-200 px-2.5 py-1 rounded-full" x-text="'Not seen (' + seenCount('notSeen') + ')'"></button></div><div x-show="seenView.data" class="flex flex-wrap gap-1.5 mt-2"><button type="button" @click="seenView.branch = ''" :class="seenView.branch === '' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'" class="text-xs border border-slate-200 px-2.5 py-1 rounded-full">All branches</button><template x-for="b in seenBranches()" :key="b.name"><button type="button" @click="seenView.branch = b.name" :class="seenView.branch === b.name ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'" class="text-xs border border-slate-200 px-2.5 py-1 rounded-full" x-text="b.name + ' ' + b.n + '/' + b.total"></button></template></div><div class="mt-2 max-h-64 overflow-y-auto"><template x-for="r in seenRows()" :key="r.enr"><div class="text-xs py-1 border-b border-slate-100"><span x-text="r.name"></span> <span class="text-slate-400" x-text="'(' + r.enr + ') ' + r.branch"></span></div></template></div></div>
                   <p class="text-[10px] text-slate-400 mt-1">Counts students who were signed in on the Notice Board when they opened the Notices tab.</p>
                 </div>
               </div>
@@ -7477,6 +7479,7 @@ function app() {
     ticker: { hidden: [], items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0, speed: 100, dur: 30 },   // speed = pixels per second
     noticeConfirm: { open: false, what: '', run: null },
     noticeUsage: { loaded: false, loading: false, devices: 0, installed: 0, notificationsOn: 0, active7: 0, since: 0, phonesRegistered: 0, platforms: {} },
+    seenView: { id: '', data: null, tab: 'seen', branch: '' },
     noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', linkUrl: '', linkLabel: '', linkOpensAt: '', linkClosesAt: '', rpOpen: false, includeRejected: true, remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10, reminding: '', audType: 'all', audRound: '', audBranches: [], branchOptions: [], branchesLoading: false, timeEdit: { id: '', opens: '', closes: '', saving: false, remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10 }, opensView: { id: '', loading: false, data: null, tab: 'notOpened' }, clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true },
     companyLogo: { name: '', data: '', exact: false, uploading: false },
     ptl: { loading: false, saving: false, saved: false, link: '', testWhen: '', message: '', opensAtLocal: '', closesAtLocal: '', isActive: true, state: '', stats: null },
@@ -8456,6 +8459,32 @@ function app() {
       if (!ms) return '';
       const o = dateOnly ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' };
       return new Date(Number(ms)).toLocaleString('en-IN', o);
+    },
+    // Posted notices: who has seen each one, branch-wise.
+    toggleSeen(id) {
+      if (this.seenView.id === id) { this.seenView.id = ''; return; }
+      this.seenView = { id: id, data: null, tab: 'seen', branch: '' };
+      google.script.run
+        .withSuccessHandler(res => {
+          if (this.seenView.id !== id) return;
+          if (res && res.success) this.seenView.data = res;
+          else { this.seenView.id = ''; this.showToast((res && res.message) || 'Could not load', 'error'); }
+        })
+        .withFailureHandler(err => { this.seenView.id = ''; this.showToast('Error: ' + err.message, 'error'); })
+        .getNoticeSeenList(this.adminToken, id);
+    },
+    seenCount(tab) { return this.seenView.data ? this.seenView.data[tab].length : 0; },
+    seenBranches() {
+      const d = this.seenView.data; if (!d) return [];
+      const by = {};
+      d.seen.concat(d.notSeen).forEach(r => { (by[r.branch] = by[r.branch] || { name: r.branch, n: 0, total: 0 }).total++; });
+      d[this.seenView.tab].forEach(r => by[r.branch].n++);
+      return Object.values(by).sort((a, b) => a.name.localeCompare(b.name));
+    },
+    seenRows() {
+      const d = this.seenView.data; if (!d) return [];
+      return d[this.seenView.tab].filter(r => !this.seenView.branch || r.branch === this.seenView.branch)
+        .sort((a, b) => a.branch.localeCompare(b.branch) || a.name.localeCompare(b.name));
     },
     loadNotices() {
       this.notices.loading = true;

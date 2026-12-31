@@ -4960,6 +4960,9 @@
                           </div>
                         </div>
                       </div>
+<div class="mt-3">
+<button type="button" @click="toggleInstalls()" class="text-xs border border-indigo-200 text-indigo-700 bg-white px-2.5 py-1 rounded-lg" x-text="installView.open ? 'Hide installs' : 'Installed app: branch-wise'"></button>
+<div x-show="installView.open" x-cloak class="mt-2 rounded-lg bg-slate-50 border border-slate-200 p-3"><p x-show="!installView.data" class="text-xs text-slate-400">Loading…</p><div x-show="installView.data" class="flex flex-wrap gap-1.5"><button type="button" @click="installView.tab = 'installed'" :class="installView.tab === 'installed' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'" class="text-xs border border-slate-200 px-2.5 py-1 rounded-full" x-text="'Installed (' + installCount('installed') + ')'"></button><button type="button" @click="installView.tab = 'notDetected'" :class="installView.tab === 'notDetected' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'" class="text-xs border border-slate-200 px-2.5 py-1 rounded-full" x-text="'Not detected (' + installCount('notDetected') + ')'"></button></div><div x-show="installView.data" class="flex flex-wrap gap-1.5 mt-2"><button type="button" @click="installView.branch = ''" :class="installView.branch === '' ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'" class="text-xs border border-slate-200 px-2.5 py-1 rounded-full">All branches</button><template x-for="b in installBranches()" :key="b.name"><button type="button" @click="installView.branch = b.name" :class="installView.branch === b.name ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600'" class="text-xs border border-slate-200 px-2.5 py-1 rounded-full" x-text="b.name + ' ' + b.n + '/' + b.total"></button></template></div><div class="mt-2 max-h-64 overflow-y-auto"><template x-for="r in installRows()" :key="r.enr"><div class="text-xs py-1 border-b border-slate-100"><span x-text="r.name"></span> <span class="text-slate-400" x-text="'(' + r.enr + ') ' + r.branch + (r.last ? ' · last opened ' + noticeWhen(r.last) : '')"></span></div></template></div></div></div>
                       <div x-show="noticeUsage.loaded" x-cloak class="mt-3 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5">
                         <div class="flex items-center justify-between gap-2 flex-wrap">
                           <span class="font-medium text-slate-600">Notice Board usage</span>
@@ -7479,6 +7482,7 @@ function app() {
     ticker: { hidden: [], items: [], loaded: false, error: false, paused: false, now: Date.now(), timer: null, tick: 0, speed: 100, dur: 30 },   // speed = pixels per second
     noticeConfirm: { open: false, what: '', run: null },
     noticeUsage: { loaded: false, loading: false, devices: 0, installed: 0, notificationsOn: 0, active7: 0, since: 0, phonesRegistered: 0, platforms: {} },
+    installView: { open: false, data: null, tab: 'installed', branch: '' },
     seenView: { id: '', data: null, tab: 'seen', branch: '' },
     noticeResults: { open: false, loading: false, publishing: false, posts: [], round: '', show: 'shortlisted', message: '', linkUrl: '', linkLabel: '', linkOpensAt: '', linkClosesAt: '', rpOpen: false, includeRejected: true, remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10, reminding: '', audType: 'all', audRound: '', audBranches: [], branchOptions: [], branchesLoading: false, timeEdit: { id: '', opens: '', closes: '', saving: false, remPre: false, remPreMin: 10, remOpen: false, remClose: false, remCloseMin: 10 }, opensView: { id: '', loading: false, data: null, tab: 'notOpened' }, clearedMessage: '', notClearedMessage: '', testMode: false, testEnrollments: '', testStatus: 'cleared', status: '', statusOk: true },
     companyLogo: { name: '', data: '', exact: false, uploading: false },
@@ -8484,6 +8488,31 @@ function app() {
     seenRows() {
       const d = this.seenView.data; if (!d) return [];
       return d[this.seenView.tab].filter(r => !this.seenView.branch || r.branch === this.seenView.branch)
+        .sort((a, b) => a.branch.localeCompare(b.branch) || a.name.localeCompare(b.name));
+    },
+    // Installed Notice Board app, branch-wise.
+    toggleInstalls() {
+      if (this.installView.open) { this.installView.open = false; return; }
+      this.installView = { open: true, data: null, tab: 'installed', branch: '' };
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.success) this.installView.data = res;
+          else { this.installView.open = false; this.showToast((res && res.message) || 'Could not load', 'error'); }
+        })
+        .withFailureHandler(err => { this.installView.open = false; this.showToast('Error: ' + err.message, 'error'); })
+        .getNoticeInstallReport(this.adminToken);
+    },
+    installCount(tab) { return this.installView.data ? this.installView.data[tab].length : 0; },
+    installBranches() {
+      const d = this.installView.data; if (!d) return [];
+      const by = {};
+      d.installed.concat(d.notDetected).forEach(r => { (by[r.branch] = by[r.branch] || { name: r.branch, n: 0, total: 0 }).total++; });
+      d[this.installView.tab].forEach(r => by[r.branch].n++);
+      return Object.values(by).sort((a, b) => a.name.localeCompare(b.name));
+    },
+    installRows() {
+      const d = this.installView.data; if (!d) return [];
+      return d[this.installView.tab].filter(r => !this.installView.branch || r.branch === this.installView.branch)
         .sort((a, b) => a.branch.localeCompare(b.branch) || a.name.localeCompare(b.name));
     },
     loadNotices() {
